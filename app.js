@@ -24,6 +24,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false);
 // Une action choisie referme le menu pour laisser voir la carte
 $('panel').addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('form')) menu(false); });
 
+$('places').onchange = e => {
+  if (!e.target.value) return;
+  const [lng, lat, zoom] = e.target.value.split(',').map(Number);
+  e.target.value = ''; menu(false);
+  map.flyTo({ center: [lng, lat], zoom, pitch: 62 });
+};
+
 $('preview').onchange = e => { carte.previewWeather(e.target.value); menu(false); };
 
 $('world').onclick = () => map.flyTo({ center: here, zoom: 1.5, pitch: 0, bearing: 0 });

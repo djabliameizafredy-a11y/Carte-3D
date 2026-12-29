@@ -19,6 +19,8 @@ function facade(wall) {
     const lit = night && (i * 7 + j * 5) % 9 < 4;
     g.fillStyle = lit ? '#ffd27a' : night ? '#141b29' : mood === 'tableau' ? '#1c222c' : '#4a6a85';
     g.fillRect(i * 16 + 4, j * 16 + 4, 8, 9);
+    g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(i * 16 + 3, j * 16 + 13, 10, 1);
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(i * 16, j * 16 + 15, 16, 1); g.fillRect(i * 16 + 8, j * 16 + 4, 1, 9);
   }
   return g.getImageData(0, 0, 64, 64);
 }
@@ -91,7 +93,7 @@ function applyMood() {
 }
 // Arbres : dans les zones vertes et le long des petites rues, autour du centre de la vue
 function plantTrees() {
-  if (options.trees === false) return;
+  if (options.trees === false || (window.THREE && window.Carte3D.vie && options.life !== false)) return;
   const source = map.getSource('trees');
   if (!source) return;
   const features = [], seen = new Set();
@@ -156,9 +158,9 @@ map.on('load', () => {
   map.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 15, paint: {
     'fill-extrusion-color': '#3f8a45', 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'] } });
   applyMood();
-  const traffic = options.cars !== false && window.THREE && window.Carte3D.voitures ? window.Carte3D.voitures(map) : null;
+  const life = options.life !== false && window.THREE && window.Carte3D.vie ? window.Carte3D.vie(map, options) : null;
   let timer;
-  const later = () => { clearTimeout(timer); timer = setTimeout(() => { plantTrees(); if (traffic) traffic.refresh(); }, 700); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => { plantTrees(); if (life) life.refresh(); }, 700); };
   map.on('moveend', later);
   map.on('sourcedata', e => { if (e.sourceId === 'openmaptiles') later(); });
   later();

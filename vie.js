@@ -1,0 +1,200 @@
+/* La ville vivante, partout dans le monde (licence MIT). Tout est simulé à partir des rails, pistes, rues et bâtiments de la carte. */
+(function () {
+const BASE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : null;
+window.Carte3D.vie = function (map, options = {}) {
+  const T = window.THREE, scene = new T.Scene(), camera = new T.Camera();
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const types = {}, COLORS = [0xe63946, 0xf1f1f1, 0x1d8cf8, 0xffb703, 0x2a9d8f, 0x9aa0a6, 0x8e5bd6, 0xf77f00].map(c => new T.Color(c));
+  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 320, arbre: 350, palmier: 200, lampadaire: 120, toit: 300 };
+  const dummy = new T.Object3D();
+  scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
+  const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 2, 1); scene.add(sun);
+  let origin = null, renderer, movers = [], kx = 1;
+
+  // Un InstancedMesh par pièce : des centaines d'objets pour quelques appels de dessin
+  function register(name, root) {
+    root.updateMatrixWorld(true);
+    const meshes = [];
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      const m = o.material.name, color = m === 'paint' ? new T.Color(0xffffff) : o.material.color.clone().convertLinearToSRGB();
+      const material = m === 'phare' || m === 'feu' ? new T.MeshBasicMaterial({ color }) : new T.MeshPhongMaterial({ color });
+      const mesh = new T.InstancedMesh(o.geometry, material, CAPS[name]);
+      mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = m === 'paint';
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      scene.add(mesh); meshes.push(mesh);
+    });
+    types[name] = meshes;
+  }
+  function place(name, x, z, angle, size, y, tint) {
+    const meshes = types[name];
+    if (!meshes || meshes[0].count >= CAPS[name]) return;
+    dummy.position.set(x, y || 0, z); dummy.rotation.set(0, angle, 0); dummy.scale.setScalar(size); dummy.updateMatrix();
+    meshes.forEach(m => {
+      m.setMatrixAt(m.count, dummy.matrix);
+      if (m.userData.tint) m.setColorAt(m.count, COLORS[tint % COLORS.length]);
+      m.count++;
+    });
+  }
+  const clear = names => names.forEach(n => (types[n] || []).forEach(m => { m.count = 0; }));
+  const upload = names => names.forEach(n => (types[n] || []).forEach(m => {
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }));
+  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne'], STILL = ['arbre', 'palmier', 'lampadaire', 'toit'];
+  let still = [];   // personnes et avions à l'arrêt
+
+  const local = ([lng, lat]) => ({ x: (lng - origin.lng) * kx, z: (origin.lat - lat) * 111320 });
+  const query = sourceLayer => map.querySourceFeatures('openmaptiles', { sourceLayer });
+  const lines = f => f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [];
+  const rings = f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.map(p => p[0]) : [];
+  const points = f => f.geometry.type === 'Point' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPoint' ? f.geometry.coordinates : [];
+  const hash = (x, z) => Math.abs(Math.round(x * 7.3 + z * 13.7));
+
+  function paths(features, radius, minLength) {
+    const out = [], seen = new Set();
+    features.forEach(f => lines(f).forEach(line => {
+      const p = line.map(local), steps = []; let length = 0;
+      for (let i = 1; i < p.length; i++) {
+        const a = p[i - 1], b = p[i], l = Math.hypot(b.x - a.x, b.z - a.z);
+        if (l > 0.5) { steps.push({ a, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, l, start: length }); length += l; }
+      }
+      const key = Math.round(p[0].x / 6) + ':' + Math.round(p[0].z / 6) + ':' + Math.round(length / 6);
+      if (length >= minLength && Math.hypot(p[0].x, p[0].z) < radius && !seen.has(key)) { seen.add(key); out.push({ steps, length, seed: hash(p[0].x, p[0].z) }); }
+    }));
+    return out.sort((a, b) => b.length - a.length);
+  }
+  function at(path, d) {
+    const s = path.steps.find(s => d <= s.start + s.l) || path.steps[path.steps.length - 1], t = d - s.start;
+    return { x: s.a.x + s.dx * t, z: s.a.z + s.dz * t, dx: s.dx, dz: s.dz };
+  }
+  function inside(x, z, ring) {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i], b = ring[j];
+      if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) hit = !hit;
+    }
+    return hit;
+  }
+  function add(list, type, count, speed, side, extra) {
+    list.slice(0, count).forEach((path, i) => movers.push(Object.assign(
+      { type, path, speed: speed * (0.8 + (path.seed % 5) / 10), side, way: path.seed % 2 ? 1 : -1, tint: path.seed + i }, extra)));
+  }
+
+  function refresh() {
+    movers = []; still = []; clear(MOVING.concat(STILL));
+    const zoom = map.getZoom();
+    if (zoom >= 13) {
+      origin = map.getCenter(); kx = 111320 * Math.cos(origin.lat * Math.PI / 180);
+      const roads = query('transportation').filter(f => f.properties.brunnel !== 'tunnel');
+      const of = re => roads.filter(f => re.test(f.properties.class));
+      // Aéroports : avions au roulage et aux portes
+      const aero = query('aeroway');
+      add(paths(aero.filter(f => /runway|taxiway/.test(f.properties.class)), 2500, 120), 'avion', 6, 9, 0);
+      const gates = new Set();
+      aero.filter(f => f.properties.class === 'gate').forEach(f => points(f).forEach(c => {
+        const p = local(c), key = Math.round(p.x / 40) + ':' + Math.round(p.z / 40);
+        if (gates.size < 10 && !gates.has(key) && Math.hypot(p.x, p.z) < 2500) { gates.add(key); still.push(['avion', p.x, p.z, hash(p.x, p.z) % 6, 1, 0, gates.size]); }
+      }));
+      // Trains : des rames de 5 wagons sur les voies ferrées
+      paths(of(/^rail$/), 1200, 130).slice(0, 8).forEach(path => {
+        for (let k = 0; k < 5; k++) movers.push({ type: 'wagon', path, speed: 12, side: 0, way: 1, tint: k, lag: k * 21 });
+      });
+      if (zoom >= 15) {
+        const big = paths(of(/^(motorway|trunk|primary|secondary)$/), 500, 60), small = paths(of(/^(tertiary|minor)$/), 450, 40);
+        add(big, 'bus', 8, 7, 3);
+        add(big.slice(8).concat(small), 'voiture', 30, 9, 2.6);
+        add(small.slice().reverse(), 'moto', 30, 8, 1.6);
+        // Piétons : trottoirs et chemins, puis regroupements
+        const walk = paths(of(/^(path|pedestrian)$/), 400, 15);
+        walk.concat(small).slice(0, 80).forEach((path, i) => {
+          for (let k = 0; k < 2; k++) movers.push({ type: 'personne', path, speed: 1.2, side: i < walk.length ? (k ? 0.8 : -0.8) : (k ? 5 : -5), way: k ? 1 : -1, tint: i + k, lag: k * 17 });
+        });
+        const spots = query('poi').filter(f => /^(bus|railway|school|college|grocery|shop|stadium|place_of_worship)$/.test(f.properties.class)).flatMap(points)
+          .concat(roads.filter(f => f.properties.class === 'pedestrian').flatMap(f => rings(f).map(r => r[0])))
+          .map(local).filter(p => Math.hypot(p.x, p.z) < 350);
+        spots.slice(0, 20).forEach(p => {
+          for (let k = 0; k < 7; k++) {
+            const h = hash(p.x + k * 31, p.z - k * 17), a = h % 628 / 100, r = 1 + h % 50 / 10;
+            still.push(['personne', p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, h % 7, 1.15, 0, h]);
+          }
+        });
+        big.slice(0, 20).forEach(path => {
+          for (let d = 10; d < path.length; d += 38) { const p = at(path, d); place('lampadaire', p.x - p.dz * 6, p.z + p.dx * 6, Math.atan2(-p.dx, -p.dz), 1, 0, 0); }
+        });
+        // Arbres : palmiers sous les tropiques, feuillus ailleurs
+        if (options.trees !== false) {
+          const tree = Math.abs(origin.lat) < 26 ? 'palmier' : 'arbre', used = new Set();
+          const plant = (x, z) => {
+            const key = Math.round(x / 10) + ':' + Math.round(z / 10);
+            if (used.has(key) || Math.hypot(x, z) > 420) return;
+            used.add(key); const h = hash(x, z);
+            place(h % 4 ? tree : 'arbre', x, z, h % 6, 0.8 + h % 5 / 10, 0, 0);
+          };
+          [...query('park'), ...query('landcover').filter(f => /wood|grass/.test(f.properties.class))].forEach(f => rings(f).forEach(r => {
+            const ring = r.map(local);
+            for (let x = -420; x <= 420; x += 17) for (let z = -420; z <= 420; z += 17) {
+              const ox = x + hash(x, z) % 9 - 4;
+              if (inside(ox, z, ring)) plant(ox, z);
+            }
+          }));
+          small.forEach(path => { for (let d = 14; d < path.length; d += 33) { const p = at(path, d); plant(p.x + p.dz * 7, p.z - p.dx * 7); } });
+        }
+      }
+      // Toits des bâtiments : cuves, climatiseurs, panneaux solaires
+      if (zoom >= 16) {
+        const roofs = new Set();
+        query('building').forEach(f => rings(f).forEach(r => {
+          if (f.properties.hide_3d) return;
+          const ring = r.slice(1).map(local), n = ring.length;
+          if (n < 3) return;
+          const c = ring.reduce((s, p) => ({ x: s.x + p.x / n, z: s.z + p.z / n }), { x: 0, z: 0 });
+          const area = Math.abs(ring.reduce((s, p, i) => { const q = ring[(i + 1) % n]; return s + p.x * q.z - q.x * p.z; }, 0) / 2);
+          const key = Math.round(c.x / 4) + ':' + Math.round(c.z / 4);
+          if (area < 90 || Math.hypot(c.x, c.z) > 300 || roofs.has(key) || !inside(c.x, c.z, ring)) return;
+          roofs.add(key);
+          place('toit', c.x, c.z, -Math.atan2(ring[1].z - ring[0].z, ring[1].x - ring[0].x), Math.min(1.4, Math.sqrt(area) / 11), (f.properties.render_height ?? 6) + 0.6, 0);
+        }));
+      }
+    }
+    upload(STILL);
+    map.triggerRepaint();
+  }
+  function animate(time) {
+    clear(MOVING);
+    const zoom = map.getZoom(), size = Math.min(1.6, Math.max(1, Math.pow(2, 17.5 - zoom)));
+    still.forEach(s => { if (s[0] === 'avion' || zoom >= 15.5) place(...s); });
+    movers.forEach(m => {
+      if (zoom < 15 && m.type !== 'avion' && m.type !== 'wagon') return;
+      const L = m.path.length;
+      let d = (m.path.seed % 997 + m.way * m.speed * time - (m.lag || 0) * m.way) % L;
+      if (d < 0) d += L;
+      const p = at(m.path, d), dx = p.dx * m.way, dz = p.dz * m.way, big = m.type === 'avion' || m.type === 'wagon';
+      const s = big ? 1 : size, bob = m.type === 'personne' ? Math.abs(Math.sin(time * 7 + m.tint)) * 0.08 : 0;
+      // Décalage à droite du sens de marche
+      place(m.type, p.x - dz * m.side * s, p.z + dx * m.side * s, Math.atan2(-dz, dx), s, bob, m.tint);
+    });
+    upload(MOVING);
+  }
+
+  const url = name => BASE ? new URL(name, BASE).href : name;
+  if (T.GLTFLoader) {
+    const loader = new T.GLTFLoader(), fail = () => console.warn('Carte3D : modèles 3D indisponibles.');
+    loader.load(url('voiture.glb'), g => { register('voiture', g.scene); refresh(); }, undefined, fail);
+    loader.load(url('objets.glb'), g => { g.scene.children.forEach(o => register(o.name, o)); refresh(); }, undefined, fail);
+  }
+  map.addLayer({
+    id: 'vie', type: 'custom', renderingMode: '3d',
+    onAdd(m, gl) { renderer = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false; },
+    render(gl, args) {
+      if (!origin || map.getZoom() < 13) return;
+      animate(calm ? 0 : performance.now() / 1000);
+      camera.projectionMatrix = new T.Matrix4().fromArray(args.defaultProjectionData.mainMatrix)
+        .multiply(new T.Matrix4().fromArray(map.transform.getMatrixForModel(origin, 0.3)));
+      renderer.resetState();
+      renderer.render(scene, camera);
+      if (!calm && movers.length) map.triggerRepaint();
+    }
+  });
+  return { refresh, register, types, movers: () => movers };
+};
+})();

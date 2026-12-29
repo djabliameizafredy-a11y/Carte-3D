@@ -26,7 +26,7 @@ Démo : https://carte-3d-y44i.vercel.app
 | `trees` | `true` | arbres en 3D |
 | `meteo` | `false` | météo en direct et jour ou nuit automatique (Open-Meteo, voir les limites) |
 | `labels` | épurées | `'tout'` garde toutes les étiquettes du style |
-| `cars` | `true` | voitures 3D simulées ; charger three.js r128 et `GLTFLoader.js` (three 0.128.0) puis `voitures.js` après `carte3d.js`. Le modèle `voiture.glb` est généré par `outils/voiture_blender.py` |
+| `life` | `true` | ville vivante simulée ; charger three.js r128, `GLTFLoader.js` (0.128.0) et `vie.js`. Modèles `voiture.glb` et `objets.glb` générés par les scripts Blender de `outils/` |
 | `style` | OpenFreeMap Liberty | style de fond (schéma OpenMapTiles) |
 
 Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`, `carte.previewWeather('pluie')` (avec `meteo`).
