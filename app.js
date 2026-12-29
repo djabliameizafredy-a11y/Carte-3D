@@ -31,7 +31,9 @@ $('places').onchange = e => {
   map.flyTo({ center: [lng, lat], zoom, pitch: 62 });
 };
 
-$('preview').onchange = e => { carte.previewWeather(e.target.value); menu(false); };
+$('preview').onchange = e => { menu(false);
+  carte.previewWeather(e.target.value);
+  if (e.target.value === 'nuages' && map.getZoom() >= 13) map.easeTo({ zoom: 12.5, duration: 600 }); };
 
 $('world').onclick = () => map.flyTo({ center: here, zoom: 1.5, pitch: 0, bearing: 0 });
 

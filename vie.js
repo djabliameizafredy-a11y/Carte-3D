@@ -9,7 +9,7 @@ window.Carte3D.vie = function (map, options = {}) {
   const dummy = new T.Object3D();
   scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
   const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 2, 1); scene.add(sun);
-  let origin = null, renderer, movers = [], kx = 1, base = 0;
+  let pending = 0, origin = null, renderer, movers = [], kx = 1, base = 0;
   // Altitude du sol sous chaque objet, par rapport au centre
   const heights = new Map();
   const elevation = p => (map.queryTerrainElevation ? map.queryTerrainElevation(p) : 0) || 0;
@@ -201,7 +201,7 @@ window.Carte3D.vie = function (map, options = {}) {
         .multiply(new T.Matrix4().fromArray(map.transform.getMatrixForModel(origin, base + 0.3)));
       renderer.resetState();
       renderer.render(scene, camera);
-      if (!calm && movers.length) map.triggerRepaint();
+      if (!calm && movers.length && !pending) pending = setTimeout(() => { pending = 0; map.triggerRepaint(); }, 33);
     }
   });
   return { refresh, register, types, movers: () => movers };

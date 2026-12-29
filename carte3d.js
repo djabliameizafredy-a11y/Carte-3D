@@ -6,6 +6,7 @@ const map = new maplibregl.Map({
   style: options.style || 'https://tiles.openfreemap.org/styles/liberty',
   center: options.center || [1.2123, 6.1319],
   zoom: options.zoom ?? 16, pitch: options.pitch ?? 62, bearing: options.bearing ?? -30, maxPitch: 80,
+  pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
   canvasContextAttributes: { antialias: true }
 });
 map.on('error', e => console.warn('Carte3D :', e.error && e.error.message));
@@ -155,7 +156,11 @@ function declutter() {
 }
 // Relief : altitudes ouvertes (Terrain Tiles), ombrage, teintes d'altitude et textures du sol
 const TEXTURES = { wood:['#3f7040','#2c5531'], grass:['#86ad5c','#739a4a'], farmland:['#b9b46a','#9a9a50'], sand:['#e3cd94','#cdb477'], rock:['#9a938a','#7d766e'], wetland:['#6f9a80','#4f7d86'], ice:['#eef6fb','#d5e6f2'] };
+const textures = {};
 function texture(name) {
+  return textures[mood + name] || (textures[mood + name] = paintTexture(name));
+}
+function paintTexture(name) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d'), [ground, detail] = TEXTURES[name];
   g.fillStyle = ground; g.fillRect(0, 0, 128, 128);
@@ -258,7 +263,9 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
   let drops = [], snow = false, veil = 0, frame = 0, last = null, request = 0;
 
   function draw() {
-    const w = sky.width = box.clientWidth, h = sky.height = box.clientHeight;
+    const w = box.clientWidth, h = box.clientHeight;
+    if (sky.width !== w || sky.height !== h) { sky.width = w; sky.height = h; }
+    else g.clearRect(0, 0, w, h);
     const far = map.getZoom() < 13;
     g.fillStyle = 'rgba(120,130,145,' + (far || foggy ? veil : 0) + ')'; g.fillRect(0, 0, w, h);
     const b = map.getBearing() * Math.PI / 180, a = from * Math.PI / 180, u = -Math.sin(a), v = -Math.cos(a);
