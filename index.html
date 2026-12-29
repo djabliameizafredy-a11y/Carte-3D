@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carte du monde 3D</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+html,body,#map{margin:0;height:100%}
+body{font:14px system-ui,sans-serif;background:#0b1626}
+#panel{position:absolute;top:10px;left:10px;width:min(340px,calc(100% - 70px));background:#fff;border-radius:10px;padding:10px;z-index:2}
+input,button{font:inherit;padding:8px;border-radius:6px;border:1px solid #c5ced8}
+input{box-sizing:border-box;width:100%}
+button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
+#results button{display:block;width:100%;text-align:left}
+#msg{margin-top:8px}
+</style></head><body>
+<div id="map"></div>
+<div id="panel">
+  <form id="search"><input id="q" placeholder="Ville, rue ou lieu dans le monde" autocomplete="off"></form>
+  <div id="results"></div>
+  <button id="me">Ma position</button><button id="world">Voir le globe</button><button id="night">Nuit</button><button id="clear">Effacer le trajet</button>
+  <div id="msg">Cherchez une destination, ou touchez « Ma position ».</div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body></html>
