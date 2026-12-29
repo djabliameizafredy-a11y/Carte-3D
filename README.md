@@ -24,6 +24,7 @@ Démo : https://carte-3d-y44i.vercel.app
 | `zoom`, `pitch`, `bearing` | 16, 62, -30 | vue de départ |
 | `mood` | `'jour'` | `'jour'`, `'coucher'` ou `'nuit'` |
 | `trees` | `true` | arbres en 3D |
+| `meteo` | `false` | météo en direct et jour ou nuit automatique (Open-Meteo, voir les limites) |
 | `style` | OpenFreeMap Liberty | style de fond (schéma OpenMapTiles) |
 
 Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`.
@@ -33,6 +34,7 @@ Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`.
 
 - Données © contributeurs OpenStreetMap, tuiles OpenFreeMap (OpenMapTiles). Gardez l'attribution affichée.
 - La démo utilise Photon et le serveur de démonstration OSRM, non prévus pour un gros trafic.
+- Météo : Weather data by Open-Meteo.com (CC BY 4.0). API gratuite réservée à un usage non commercial, moins de 10 000 appels par jour.
 - MapLibre GL JS : licence BSD-3-Clause.
 
 ## Licence

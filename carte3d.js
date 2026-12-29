@@ -144,7 +144,14 @@ map.on('load', () => {
 });
 
 if (MOODS[options.mood]) mood = options.mood;
-function setMood(name) {
+let manual = !!options.mood;
+if (options.meteo) window.Carte3D.meteo(map, day => {
+  if (manual) return;
+  change(day ? 'jour' : 'nuit');
+  if (options.onMood) options.onMood(MOODS[mood].bouton);
+});
+function setMood(name) { manual = true; change(name); }
+function change(name) {
   if (!MOODS[name]) return;
   mood = name;
   if (map.getLayer('walls-a')) applyMood();
@@ -155,3 +162,66 @@ return {
   nextMood() { setMood(MOODS[mood].suivant); return MOODS[mood].bouton; }
 };
 } };
+
+/* Météo en direct : données Open-Meteo.com (CC BY 4.0, API gratuite non commerciale) */
+window.Carte3D.meteo = function (map, onDayChange) {
+  const box = map.getContainer();
+  const make = (tag, css) => { const e = document.createElement(tag); e.style.cssText = css; box.appendChild(e); return e; };
+  const sky = make('canvas', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none');
+  const badge = make('div', 'position:absolute;left:10px;bottom:62px;background:#fff;color:#122;padding:6px 10px;border-radius:8px;font:13px system-ui;box-shadow:0 2px 8px #0004;display:none');
+  const g = sky.getContext('2d');
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let drops = [], snow = false, veil = 0, frame = 0, last = null, request = 0;
+
+  function draw() {
+    const w = sky.width = box.clientWidth, h = sky.height = box.clientHeight;
+    g.fillStyle = 'rgba(120,130,145,' + veil + ')'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(190,215,255,.65)'; g.fillStyle = 'rgba(255,255,255,.9)';
+    drops.forEach(d => {
+      const x = d.x * w, y = d.y * h;
+      g.beginPath();
+      if (snow) { g.arc(x, y, 2, 0, 7); g.fill(); }
+      else { g.moveTo(x, y); g.lineTo(x - 3, y + 16); g.stroke(); }
+      if (!calm) { d.y = (d.y + (snow ? 0.002 : 0.018) * d.v) % 1; }
+    });
+    if (drops.length && !calm) frame = requestAnimationFrame(draw);
+  }
+
+  function show(now) {
+    const code = now.weather_code;
+    snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
+    const rain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
+    const fog = code === 45 || code === 48;
+    veil = fog ? 0.4 : now.cloud_cover / 100 * 0.18;
+    drops = rain || snow ? Array.from({ length: code >= 95 ? 260 : 150 }, () => ({ x: Math.random(), y: Math.random(), v: 0.7 + Math.random() * 0.6 })) : [];
+    cancelAnimationFrame(frame); draw();
+    const label = code >= 95 ? 'Orage' : snow ? 'Neige' : rain ? 'Pluie' : fog ? 'Brouillard' : now.cloud_cover > 60 ? 'Couvert' : now.cloud_cover > 20 ? 'Nuageux' : 'Ciel dégagé';
+    badge.style.display = 'block';
+    badge.innerHTML = '<b></b><br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>';
+    badge.firstChild.textContent = Math.round(now.temperature_2m) + ' °C, ' + label + ', vent ' + Math.round(now.wind_speed_10m) + ' km/h';
+    onDayChange(now.is_day === 1);
+  }
+  function hide() {
+    request++; last = null; drops = []; veil = 0;
+    cancelAnimationFrame(frame); draw(); badge.style.display = 'none';
+  }
+
+  async function update() {
+    if (map.getZoom() < 8) return hide();
+    const c = map.getCenter().wrap();
+    if (last && Date.now() - last.time < 600000 && Math.abs(c.lat - last.lat) < 0.05 && Math.abs(c.lng - last.lng) < 0.05) return;
+    last = { lat: c.lat, lng: c.lng, time: Date.now() };
+    const mine = ++request;
+    try {
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + c.lat.toFixed(3) + '&longitude=' + c.lng.toFixed(3) + '&current=temperature_2m,weather_code,cloud_cover,is_day,wind_speed_10m');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      if (mine === request) show(data.current);
+    } catch (err) {
+      if (mine === request) { hide(); console.warn('Météo indisponible :', err.message); }
+    }
+  }
+  map.on('moveend', update);
+  setInterval(update, 600000);
+  update();
+};

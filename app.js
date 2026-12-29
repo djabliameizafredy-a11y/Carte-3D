@@ -3,7 +3,8 @@ const say = t => $('msg').textContent = t;
 let here = [1.2123, 6.1319];   // Lomé par défaut
 let request = 0;
 
-const carte = Carte3D.create({ container: 'map', center: here });
+const carte = Carte3D.create({ container: 'map', center: here, meteo: true,
+  onMood: label => { $('night').textContent = label; } });
 const map = carte.map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
 const marker = new maplibregl.Marker({ color: '#ef4444' }).setLngLat(here).addTo(map);
