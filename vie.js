@@ -5,7 +5,8 @@ window.Carte3D.vie = function (map, options = {}) {
   const T = window.THREE, scene = new T.Scene(), camera = new T.Camera();
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const types = {}, COLORS = [0xe63946, 0xf1f1f1, 0x1d8cf8, 0xffb703, 0x2a9d8f, 0x9aa0a6, 0x8e5bd6, 0xf77f00].map(c => new T.Color(c));
-  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 320, arbre: 350, palmier: 200, lampadaire: 120, toit: 300 };
+  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 320, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450 };
+  const ROOFS = [0xb5523b, 0x8f3f2f, 0x9aa3ab, 0x4f6d8c, 0x9c6b43, 0x6e7378].map(c => new T.Color(c));
   const dummy = new T.Object3D();
   scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
   const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 2, 1); scene.add(sun);
@@ -37,10 +38,10 @@ window.Carte3D.vie = function (map, options = {}) {
   function place(name, x, z, angle, size, y, tint) {
     const meshes = types[name];
     if (!meshes || meshes[0].count >= CAPS[name]) return;
-    dummy.position.set(x, (y || 0) + ground(x, z), z); dummy.rotation.set(0, angle, 0); dummy.scale.setScalar(size); dummy.updateMatrix();
+    dummy.position.set(x, (y || 0) + ground(x, z), z); dummy.rotation.set(0, angle, 0); Array.isArray(size) ? dummy.scale.set(...size) : dummy.scale.setScalar(size); dummy.updateMatrix();
     meshes.forEach(m => {
       m.setMatrixAt(m.count, dummy.matrix);
-      if (m.userData.tint) m.setColorAt(m.count, COLORS[tint % COLORS.length]);
+      if (m.userData.tint) m.setColorAt(m.count, (name === 'pignon' ? ROOFS : COLORS)[tint % (name === 'pignon' ? ROOFS : COLORS).length]);
       m.count++;
     });
   }
@@ -48,7 +49,17 @@ window.Carte3D.vie = function (map, options = {}) {
   const upload = names => names.forEach(n => (types[n] || []).forEach(m => {
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }));
-  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne'], STILL = ['arbre', 'palmier', 'lampadaire', 'toit'];
+  // Toit à deux pans : 1 m x 1 m x 1 m, mis à la taille de chaque maison
+  (function () {
+    const a = [-0.5,0,-0.5], b = [0.5,0,-0.5], c = [0.5,0,0.5], d = [-0.5,0,0.5], e = [-0.5,1,0], f = [0.5,1,0];
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute([a,e,f, a,f,b, d,c,f, d,f,e, a,d,e, b,f,c].flat(), 3));
+    g.computeVertexNormals();
+    const mesh = new T.InstancedMesh(g, new T.MeshPhongMaterial({ color: 0xffffff, side: T.DoubleSide }), CAPS.pignon);
+    mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = true;
+    scene.add(mesh); types.pignon = [mesh];
+  })();
+  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne'], STILL = ['arbre', 'palmier', 'lampadaire', 'toit', 'pignon'];
   let still = [];   // personnes et avions à l'arrêt
 
   const local = ([lng, lat]) => ({ x: (lng - origin.lng) * kx, z: (origin.lat - lat) * 111320 });
@@ -159,9 +170,21 @@ window.Carte3D.vie = function (map, options = {}) {
           const c = ring.reduce((s, p) => ({ x: s.x + p.x / n, z: s.z + p.z / n }), { x: 0, z: 0 });
           const area = Math.abs(ring.reduce((s, p, i) => { const q = ring[(i + 1) % n]; return s + p.x * q.z - q.x * p.z; }, 0) / 2);
           const key = Math.round(c.x / 4) + ':' + Math.round(c.z / 4);
-          if (area < 90 || Math.hypot(c.x, c.z) > 300 || roofs.has(key) || !inside(c.x, c.z, ring)) return;
+          if (area < 25 || Math.hypot(c.x, c.z) > 300 || roofs.has(key) || !inside(c.x, c.z, ring)) return;
           roofs.add(key);
-          place('toit', c.x, c.z, -Math.atan2(ring[1].z - ring[0].z, ring[1].x - ring[0].x), Math.min(1.4, Math.sqrt(area) / 11), (f.properties.render_height ?? 6) + 0.6, 0);
+          const height = f.properties.render_height ?? 6;
+          // Orientation selon le plus long mur, puis rectangle englobant
+          let longest = 0, ux = 1, uz = 0;
+          ring.forEach((p, i) => { const q = ring[(i + 1) % n], l = Math.hypot(q.x - p.x, q.z - p.z); if (l > longest) { longest = l; ux = (q.x - p.x) / l; uz = (q.z - p.z) / l; } });
+          const us = ring.map(p => p.x * ux + p.z * uz), vs = ring.map(p => p.z * ux - p.x * uz);
+          const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs), wide = v1 - v0;
+          if (height <= 9 && area <= 260 && area / ((u1 - u0) * wide) > 0.82) {
+            const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+            place('pignon', um * ux - vm * uz, um * uz + vm * ux, -Math.atan2(uz, ux), [u1 - u0 + 0.4, Math.min(3, wide * 0.32), wide + 0.4], height + 0.6, hash(c.x, c.z));
+            return;
+          }
+          if (area < 90) return;
+          place('toit', c.x, c.z, -Math.atan2(ring[1].z - ring[0].z, ring[1].x - ring[0].x), Math.min(1.4, Math.sqrt(area) / 11), height + 0.6, 0);
         }));
       }
     }

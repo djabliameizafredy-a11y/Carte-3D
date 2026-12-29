@@ -12,10 +12,22 @@ const map = new maplibregl.Map({
 map.on('error', e => console.warn('Carte3D :', e.error && e.error.message));
 
 // Fenêtres dessinées sur une couleur de mur
-function facade(wall) {
+function facade(wall, tower) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
   g.fillStyle = wall; g.fillRect(0, 0, 64, 64);
+  if (tower) {
+    for (let j = 0; j < 4; j++) {
+      const shine = g.createLinearGradient(0, 0, 64, 0);
+      shine.addColorStop(0, night ? '#101a2c' : '#5d8fb8'); shine.addColorStop(0.5, night ? '#1c2b45' : '#b5dcf2'); shine.addColorStop(1, night ? '#101a2c' : '#5d8fb8');
+      g.fillStyle = shine; g.fillRect(0, j * 16 + 3, 64, 12);
+      for (let i = 0; i < 8; i++) {
+        if (night && (i * 3 + j * 5) % 7 < 3) { g.fillStyle = '#ffd27a'; g.fillRect(i * 8 + 1, j * 16 + 4, 6, 10); }
+        g.fillStyle = wall; g.fillRect(i * 8, j * 16 + 3, 1, 12);
+      }
+    }
+    return g.getImageData(0, 0, 64, 64);
+  }
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
     const lit = night && (i * 7 + j * 5) % 9 < 4;
     g.fillStyle = lit ? '#ffd27a' : night ? '#141b29' : mood === 'tableau' ? '#1c222c' : '#4a6a85';
@@ -42,7 +54,7 @@ map.on('style.load', () => {
   if (!original) return console.warn('Carte3D : calque des bâtiments introuvable.');
   map.setLayoutProperty(original.id, 'visibility', 'none');
   classes.forEach(c => {
-    map.addImage('facade-' + c.id, facade(c.day));
+    map.addImage('facade-' + c.id, facade(c.day, c.min >= 25));
     const common = {
       type: 'fill-extrusion', source: original.source,
       'source-layer': original['source-layer'], minzoom: 14,
@@ -86,7 +98,7 @@ function applyMood() {
   });
   classes.forEach(c => {
     const color = mood === 'tableau' ? { a:'#2a303a', b:'#323a46', c:'#3d4756', d:'#4a566a', e:'#5b6a84' }[c.id] : night ? c.night : c.day;
-    map.updateImage('facade-' + c.id, facade(color));
+    map.updateImage('facade-' + c.id, facade(color, c.min >= 25));
     map.setPaintProperty('roof-' + c.id, 'fill-extrusion-color', color);
   });
   map.setSky({ 'sky-color': m.ciel, 'horizon-color': m.horizon, 'fog-color': m.horizon, 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.7 });
@@ -176,6 +188,33 @@ function paintTexture(name) {
   if (mood !== 'jour') { g.fillStyle = mood === 'coucher' ? 'rgba(90,30,40,.3)' : 'rgba(8,12,22,.72)'; g.fillRect(0, 0, 128, 128); }
   return g.getImageData(0, 0, 128, 128);
 }
+// Vagues : un motif sans raccord qui avance
+function waves(t) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = MOODS[mood].eau; g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = mood === 'nuit' || mood === 'tableau' ? 'rgba(130,180,230,.16)' : 'rgba(255,255,255,.32)';
+  g.lineWidth = 1.5;
+  for (let row = 0; row < 4; row++) {
+    g.beginPath();
+    for (let x = 0; x <= 64; x += 4) {
+      const y = row * 16 + 8 + Math.sin((x / 64) * Math.PI * 4 + t + row * 1.7) * 2.5;
+      x ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+  return g.getImageData(0, 0, 64, 64);
+}
+function addWaves() {
+  const layers = map.getStyle().layers;
+  const i = layers.map(l => l['source-layer']).lastIndexOf('water');
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  map.addImage('vagues', waves(0));
+  map.addLayer({ id: 'vagues', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', filter: ['!=', ['get', 'brunnel'], 'tunnel'],
+    paint: { 'fill-pattern': 'vagues' } }, (layers.slice(i + 1).find(l => l.type !== 'symbol' && l['source-layer'] !== 'water') || {}).id);
+  let t = 0;
+  if (!calm) setInterval(() => { if (map.getZoom() >= 10 && !document.hidden) map.updateImage('vagues', waves(t += 0.5)); }, 200);
+}
 function addRelief() {
   const layers = map.getStyle().layers;
   const before = (layers.find(l => /^water/.test(l['source-layer'] || '')) || {}).id;
@@ -207,6 +246,7 @@ function shadeRelief() {
 }
 map.on('load', () => {
   addRelief();
+  addWaves();
   declutter();
   map.addSource('trees', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 15, paint: {
