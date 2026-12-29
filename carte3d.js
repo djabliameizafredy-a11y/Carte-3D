@@ -17,7 +17,7 @@ function facade(wall) {
   g.fillStyle = wall; g.fillRect(0, 0, 64, 64);
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
     const lit = night && (i * 7 + j * 5) % 9 < 4;
-    g.fillStyle = lit ? '#ffd27a' : night ? '#141b29' : '#4a6a85';
+    g.fillStyle = lit ? '#ffd27a' : night ? '#141b29' : mood === 'tableau' ? '#1c222c' : '#4a6a85';
     g.fillRect(i * 16 + 4, j * 16 + 4, 8, 9);
   }
   return g.getImageData(0, 0, 64, 64);
@@ -58,7 +58,8 @@ map.on('style.load', () => {
 const MOODS = {
   jour:    { sol:'#dcc59a', eau:'#2f93c9', vert:'#79ab55', route:'#59616c', feuille:'#3f8a45', ciel:'#6fb8ee', horizon:'#d9efff', lumiere:'#ffffff', suivant:'coucher', bouton:'Coucher de soleil' },
   coucher: { sol:'#d69a6c', eau:'#5a6fa8', vert:'#7d8a45', route:'#5a4a55', feuille:'#4f7038', ciel:'#4b3f8f', horizon:'#ff9a62', lumiere:'#ffb067', suivant:'nuit', bouton:'Nuit' },
-  nuit:    { sol:'#1b2436', eau:'#0d2745', vert:'#17352b', route:'#3d465a', feuille:'#1f4a38', ciel:'#050a1c', horizon:'#24365f', lumiere:'#8fa8ff', suivant:'jour', bouton:'Jour' }
+  nuit:    { sol:'#1b2436', eau:'#0d2745', vert:'#17352b', route:'#3d465a', feuille:'#1f4a38', ciel:'#050a1c', horizon:'#24365f', lumiere:'#8fa8ff', suivant:'tableau', bouton:'Tableau de bord' },
+  tableau: { sol:'#121418', eau:'#0a2236', vert:'#14291f', route:'#566074', feuille:'#22503a', ciel:'#05070c', horizon:'#1a2230', lumiere:'#dbe4ff', suivant:'jour', bouton:'Jour' }
 };
 let mood = 'jour';
 
@@ -72,10 +73,15 @@ function applyMood() {
       const color = src === 'water' ? m.eau : (src === 'park' || /wood|grass|park|pitch|cemetery/.test(l.id)) ? m.vert : src === 'landuse' ? m.sol : null;
       if (color) map.setPaintProperty(l.id, 'fill-color', color);
     }
-    if (l.type === 'line' && src === 'transportation' && !/rail|path|casing/.test(l.id)) map.setPaintProperty(l.id, 'line-color', m.route);
+    if (l.type === 'line' && src === 'transportation' && !/rail|path/.test(l.id)) map.setPaintProperty(l.id, 'line-color', /casing/.test(l.id) ? m.sol : m.route);
+    if (l.type === 'symbol') {
+      const dark = mood === 'nuit' || mood === 'tableau';
+      map.setPaintProperty(l.id, 'text-color', dark ? '#c3ccda' : '#2c3440');
+      map.setPaintProperty(l.id, 'text-halo-color', dark ? '#121418' : '#ffffff');
+    }
   });
   classes.forEach(c => {
-    const color = night ? c.night : c.day;
+    const color = mood === 'tableau' ? { a:'#2a303a', b:'#323a46', c:'#3d4756', d:'#4a566a', e:'#5b6a84' }[c.id] : night ? c.night : c.day;
     map.updateImage('facade-' + c.id, facade(color));
     map.setPaintProperty('roof-' + c.id, 'fill-extrusion-color', color);
   });
@@ -134,7 +140,18 @@ function plantTrees() {
   }
   source.setData({ type: 'FeatureCollection', features });
 }
+// Carte épurée : sans cartouches de routes ni commerces, noms de rues en gros plan seulement
+function declutter() {
+  if (options.labels === 'tout') return;
+  map.getStyle().layers.forEach(l => {
+    if (l.type !== 'symbol') return;
+    const src = l['source-layer'];
+    if (src === 'poi' || src === 'housenumber' || /shield|oneway/.test(l.id)) map.setLayoutProperty(l.id, 'visibility', 'none');
+    else if (src === 'transportation_name') map.setLayerZoomRange(l.id, 16.5, 24);
+  });
+}
 map.on('load', () => {
+  declutter();
   map.addSource('trees', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 15, paint: {
     'fill-extrusion-color': '#3f8a45', 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'] } });

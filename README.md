@@ -22,9 +22,10 @@ Démo : https://carte-3d-y44i.vercel.app
 | `container` | `'map'` | id ou élément HTML |
 | `center` | Lomé | `[longitude, latitude]` |
 | `zoom`, `pitch`, `bearing` | 16, 62, -30 | vue de départ |
-| `mood` | `'jour'` | `'jour'`, `'coucher'` ou `'nuit'` |
+| `mood` | `'jour'` | `'jour'`, `'coucher'`, `'nuit'` ou `'tableau'` |
 | `trees` | `true` | arbres en 3D |
 | `meteo` | `false` | météo en direct et jour ou nuit automatique (Open-Meteo, voir les limites) |
+| `labels` | épurées | `'tout'` garde toutes les étiquettes du style |
 | `style` | OpenFreeMap Liberty | style de fond (schéma OpenMapTiles) |
 
 Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`, `carte.previewWeather('pluie')` (avec `meteo`).

@@ -3,7 +3,7 @@ const say = t => $('msg').textContent = t;
 let here = [1.2123, 6.1319];   // Lomé par défaut
 let request = 0;
 
-const carte = Carte3D.create({ container: 'map', center: here, meteo: true, meteoTarget: $('panel'),
+const carte = Carte3D.create({ container: 'map', center: here, meteo: true, mood: 'tableau', meteoTarget: $('panel'),
   onMood: label => { $('night').textContent = label; } });
 const map = carte.map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
@@ -67,7 +67,7 @@ $('search').onsubmit = async e => {
 
 function clearRoute() {
   request++;
-  if (map.getLayer('route')) map.removeLayer('route');
+  for (const id of ['route', 'route-glow']) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource('route')) map.removeSource('route');
 }
 $('clear').onclick = () => { clearRoute(); destMarker?.remove(); say('Trajet effacé.'); };
@@ -84,9 +84,12 @@ async function go(dest, name) {
     if (mine !== request) return;
     const route = data.routes[0];
     map.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: route.geometry } });
+    map.addLayer({ id: 'route-glow', type: 'line', source: 'route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#22d3ee', 'line-width': 16, 'line-blur': 10, 'line-opacity': 0.6 } });
     map.addLayer({ id: 'route', type: 'line', source: 'route',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#2563eb', 'line-width': 6 } });
+      paint: { 'line-color': '#7ff0ff', 'line-width': 4 } });
     const bounds = new maplibregl.LngLatBounds();
     route.geometry.coordinates.forEach(c => bounds.extend(c));
     map.fitBounds(bounds, { padding: 80, pitch: 30 });

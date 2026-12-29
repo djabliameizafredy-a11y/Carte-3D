@@ -17,13 +17,19 @@ button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
 #msg{margin-top:12px}
 #msg:empty{display:none}
 @media(prefers-reduced-motion:reduce){#panel{transition:none}}
+/* Menu sombre */
+#panel,#menu,.maplibregl-ctrl-group{background:#171a21;color:#e6eaf2}
+#panel input,#panel button,#panel select,#menu{background:#222732;color:#e6eaf2;border-color:#343b49}
+#panel a{color:#7ff0ff}
+#panel div{border-color:#343b49!important;background:transparent!important;color:#e6eaf2!important;box-shadow:none!important}
+.maplibregl-ctrl-group button span{filter:invert(1)}
 </style></head><body>
 <div id="map"></div>
 <button id="menu" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="panel">☰</button>
 <div id="panel">
   <form id="search"><input id="q" placeholder="Ville, rue ou lieu dans le monde" autocomplete="off"></form>
   <div id="results"></div>
-  <button id="me">Ma position</button><button id="world">Voir le globe</button><button id="night">Coucher de soleil</button><button id="clear">Effacer le trajet</button>
+  <button id="me">Ma position</button><button id="world">Voir le globe</button><button id="night">Jour</button><button id="clear">Effacer le trajet</button>
   <label for="preview" style="display:block;margin-top:12px">Météo affichée</label>
   <select id="preview" style="font:inherit;width:100%;padding:8px;margin-top:4px">
     <option value="">En direct</option><option value="nuages">Aperçu : nuages</option><option value="pluie">Aperçu : pluie</option><option value="neige">Aperçu : neige</option><option value="orage">Aperçu : orage</option>
