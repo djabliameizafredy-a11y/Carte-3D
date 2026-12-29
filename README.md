@@ -34,6 +34,17 @@ Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`, `carte.
 L’option `meteoTarget` place le cadre météo dans l’élément de votre choix.
 `carte.map` donne accès à la carte MapLibre.
 
+## Données NASA (facultatif)
+
+```js
+// après avoir chargé nasa.js
+const nasa = Carte3D.nasa(carte.map);
+carte.map.on('load', () => nasa.view('satellite')); // ou 'lumieres', ou '' pour la carte normale
+nasa.events(true);                                  // incendies, tempêtes, volcans
+```
+
+We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
+
 ## Crédits et limites
 
 - Données © contributeurs OpenStreetMap, tuiles OpenFreeMap (OpenMapTiles). Gardez l'attribution affichée.

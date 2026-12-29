@@ -37,6 +37,11 @@ button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
     <option value="-46.6340,-23.5505,16.5">São Paulo</option><option value="1.2123,6.1319,16.5">Lomé</option><option value="12.3155,45.4380,15.5">Venise (eau)</option><option value="12.3155,45.4380,15.5">Venise (eau)</option><option value="6.8694,45.9237,12.5">Mont-Blanc, Chamonix</option>
     <option value="138.7274,35.3606,12">Mont Fuji</option><option value="-112.1129,36.1069,13">Grand Canyon</option><option value="0.6333,6.9000,13">Kpalimé</option>
   </select>
+  <label for="nasa" style="display:block;margin-top:12px">Vue NASA</label>
+  <select id="nasa" style="font:inherit;width:100%;padding:8px;margin-top:4px">
+    <option value="">Carte normale</option><option value="satellite">Satellite et nuages réels</option><option value="lumieres">Lumières de nuit</option>
+  </select>
+  <label style="display:block;margin-top:10px"><input type="checkbox" id="events" style="width:auto"> Incendies, tempêtes, volcans</label>
   <label for="preview" style="display:block;margin-top:12px">Météo affichée</label>
   <select id="preview" style="font:inherit;width:100%;padding:8px;margin-top:4px">
     <option value="">En direct</option><option value="nuages">Aperçu : nuages</option><option value="pluie">Aperçu : pluie</option><option value="neige">Aperçu : neige</option><option value="orage">Aperçu : orage</option>
@@ -48,5 +53,6 @@ button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="carte3d.js"></script>
 <script src="vie.js"></script>
+<script src="nasa.js"></script>
 <script src="app.js"></script>
 </body></html>

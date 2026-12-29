@@ -24,6 +24,23 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false);
 // Une action choisie referme le menu pour laisser voir la carte
 $('panel').addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('form')) menu(false); });
 
+const nasa = Carte3D.nasa(map);
+// Les données NASA se regardent de loin
+const fromSpace = () => { if (map.getZoom() > 6) map.flyTo({ zoom: 3, pitch: 0, bearing: 0 }); };
+$('nasa').onchange = e => {
+  const name = e.target.value;
+  menu(false);
+  say(nasa.view(name));
+  if (name) fromSpace();
+};
+$('events').onchange = async e => {
+  const on = e.target.checked;
+  menu(false);
+  if (on) { say('Chargement des événements…'); fromSpace(); }
+  try { say(await nasa.events(on)); }
+  catch (err) { e.target.checked = false; say('Événements NASA indisponibles : ' + err.message); }
+};
+
 $('places').onchange = e => {
   if (!e.target.value) return;
   const [lng, lat, zoom] = e.target.value.split(',').map(Number);
