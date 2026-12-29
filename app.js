@@ -58,17 +58,100 @@ map.on('style.load', () => {
   });
 });
 
-$('night').onclick = () => {
-  if (!map.getLayer('walls-a')) return;
-  night = !night;
+// Ambiances : jour, coucher de soleil, nuit
+const MOODS = {
+  jour:    { sol:'#dcc59a', eau:'#2f93c9', vert:'#79ab55', route:'#59616c', feuille:'#3f8a45', ciel:'#6fb8ee', horizon:'#d9efff', lumiere:'#ffffff', suivant:'coucher', bouton:'Coucher de soleil' },
+  coucher: { sol:'#d69a6c', eau:'#5a6fa8', vert:'#7d8a45', route:'#5a4a55', feuille:'#4f7038', ciel:'#4b3f8f', horizon:'#ff9a62', lumiere:'#ffb067', suivant:'nuit', bouton:'Nuit' },
+  nuit:    { sol:'#1b2436', eau:'#0d2745', vert:'#17352b', route:'#3d465a', feuille:'#1f4a38', ciel:'#050a1c', horizon:'#24365f', lumiere:'#8fa8ff', suivant:'jour', bouton:'Jour' }
+};
+let mood = 'jour';
+
+function applyMood() {
+  const m = MOODS[mood];
+  night = mood === 'nuit';
+  map.getStyle().layers.forEach(l => {
+    const src = l['source-layer'];
+    if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', m.sol);
+    if (l.type === 'fill') {
+      const color = src === 'water' ? m.eau : (src === 'park' || /wood|grass|park|pitch|cemetery/.test(l.id)) ? m.vert : src === 'landuse' ? m.sol : null;
+      if (color) map.setPaintProperty(l.id, 'fill-color', color);
+    }
+    if (l.type === 'line' && src === 'transportation' && !/rail|path|casing/.test(l.id)) map.setPaintProperty(l.id, 'line-color', m.route);
+  });
   classes.forEach(c => {
     const color = night ? c.night : c.day;
     map.updateImage('facade-' + c.id, facade(color));
     map.setPaintProperty('roof-' + c.id, 'fill-extrusion-color', color);
   });
-  map.getContainer().querySelector('canvas').style.filter = night ? 'brightness(.65) saturate(1.2)' : '';
-  $('night').textContent = night ? 'Jour' : 'Nuit';
+  map.setSky({ 'sky-color': m.ciel, 'horizon-color': m.horizon, 'fog-color': m.horizon, 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.7 });
+  map.setLight({ anchor: 'map', color: m.lumiere, intensity: night ? 0.2 : 0.45, position: [1.3, mood === 'coucher' ? 270 : 200, mood === 'coucher' ? 75 : 45] });
+  if (map.getLayer('trees')) map.setPaintProperty('trees', 'fill-extrusion-color', ['match', ['get', 'part'], 'trunk', '#6b4a32', m.feuille]);
+  $('night').textContent = m.bouton;
+}
+$('night').onclick = () => {
+  if (!map.getLayer('walls-a')) return;
+  mood = MOODS[mood].suivant;
+  applyMood();
 };
+
+// Arbres : dans les zones vertes et le long des petites rues, autour du centre de la vue
+function plantTrees() {
+  const source = map.getSource('trees');
+  if (!source) return;
+  const features = [], seen = new Set();
+  const c = map.getCenter(), kx = 111320 * Math.cos(c.lat * Math.PI / 180), ky = 111320;
+  const near = (x, y) => Math.hypot((x - c.lng) * kx, (y - c.lat) * ky) < 400;
+  const ring = (x, y, r) => [[0,1,2,3,4,5,6].map(i => [x + r * Math.cos(i * Math.PI / 3) / kx, y + r * Math.sin(i * Math.PI / 3) / ky])];
+  const add = (x, y) => {
+    const key = Math.round(x * kx / 9) + ':' + Math.round(y * ky / 9);
+    if (seen.size >= 500 || seen.has(key) || !near(x, y)) return;
+    seen.add(key);
+    const size = 1 + (seen.size % 4) * 0.18;
+    [['trunk', 0.35, 0, 2.2], ['leaf', 2.4, 2.2, 4], ['leaf', 1.5, 4, 5.6]].forEach(([part, r, base, top]) =>
+      features.push({ type: 'Feature', properties: { part, base: base * size, top: top * size },
+        geometry: { type: 'Polygon', coordinates: ring(x, y, r * size) } }));
+  };
+  if (map.getZoom() >= 15) {
+    const query = sourceLayer => map.querySourceFeatures('openmaptiles', { sourceLayer });
+    [...query('park'), ...query('landcover').filter(f => /wood|grass/.test(f.properties.class))].forEach(f => {
+      const g = f.geometry;
+      const polygons = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+      polygons.forEach(([outer]) => {
+        const step = 16;
+        for (let dx = -400; dx <= 400; dx += step) for (let dy = -400; dy <= 400; dy += step) {
+          const x = c.lng + (dx + (dy % 3) * 2) / kx, y = c.lat + dy / ky;
+          let inside = false;
+          for (let i = 0, j = outer.length - 1; i < outer.length; j = i++) {
+            const [xi, yi] = outer[i], [xj, yj] = outer[j];
+            if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+          }
+          if (inside) add(x, y);
+        }
+      });
+    });
+    query('transportation').filter(f => /^(minor|tertiary|secondary)$/.test(f.properties.class)).forEach(f => {
+      const g = f.geometry;
+      const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+      lines.forEach(line => {
+        for (let i = 1; i < line.length; i++) {
+          const [x1, y1] = line[i - 1], [x2, y2] = line[i];
+          const dx = (x2 - x1) * kx, dy = (y2 - y1) * ky, len = Math.hypot(dx, dy);
+          for (let d = 12; d < len; d += 28)
+            add(x1 + (x2 - x1) * d / len - dy / len * 8 / kx, y1 + (y2 - y1) * d / len + dx / len * 8 / ky);
+        }
+      });
+    });
+  }
+  source.setData({ type: 'FeatureCollection', features });
+}
+map.on('load', () => {
+  map.addSource('trees', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 15, paint: {
+    'fill-extrusion-color': '#3f8a45', 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'] } });
+  applyMood();
+  map.once('idle', plantTrees);
+  map.on('moveend', () => map.once('idle', plantTrees));
+});
 
 function menu(open) {
   $('panel').classList.toggle('open', open);
