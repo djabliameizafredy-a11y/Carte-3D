@@ -1,0 +1,40 @@
+# Carte-3D
+
+Carte du monde en 3D, open source, à intégrer dans vos projets web.
+Démo : https://carte-3d-y44i.vercel.app
+
+## Intégration
+
+```html
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<div id="map" style="height:400px"></div>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/djabliameizafredy-a11y/Carte-3D@main/carte3d.js"></script>
+<script>
+  const carte = Carte3D.create({ container: 'map', center: [2.3522, 48.8566], mood: 'coucher' });
+</script>
+```
+
+## Options
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `container` | `'map'` | id ou élément HTML |
+| `center` | Lomé | `[longitude, latitude]` |
+| `zoom`, `pitch`, `bearing` | 16, 62, -30 | vue de départ |
+| `mood` | `'jour'` | `'jour'`, `'coucher'` ou `'nuit'` |
+| `trees` | `true` | arbres en 3D |
+| `style` | OpenFreeMap Liberty | style de fond (schéma OpenMapTiles) |
+
+Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`.
+`carte.map` donne accès à la carte MapLibre.
+
+## Crédits et limites
+
+- Données © contributeurs OpenStreetMap, tuiles OpenFreeMap (OpenMapTiles). Gardez l'attribution affichée.
+- La démo utilise Photon et le serveur de démonstration OSRM, non prévus pour un gros trafic.
+- MapLibre GL JS : licence BSD-3-Clause.
+
+## Licence
+
+MIT
