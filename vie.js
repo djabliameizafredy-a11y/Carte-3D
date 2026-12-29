@@ -9,7 +9,15 @@ window.Carte3D.vie = function (map, options = {}) {
   const dummy = new T.Object3D();
   scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
   const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 2, 1); scene.add(sun);
-  let origin = null, renderer, movers = [], kx = 1;
+  let origin = null, renderer, movers = [], kx = 1, base = 0;
+  // Altitude du sol sous chaque objet, par rapport au centre
+  const heights = new Map();
+  const elevation = p => (map.queryTerrainElevation ? map.queryTerrainElevation(p) : 0) || 0;
+  function ground(x, z) {
+    const key = Math.round(x / 8) + ':' + Math.round(z / 8);
+    if (!heights.has(key)) heights.set(key, elevation({ lng: origin.lng + x / kx, lat: origin.lat - z / 111320 }) - base);
+    return heights.get(key);
+  }
 
   // Un InstancedMesh par pièce : des centaines d'objets pour quelques appels de dessin
   function register(name, root) {
@@ -29,7 +37,7 @@ window.Carte3D.vie = function (map, options = {}) {
   function place(name, x, z, angle, size, y, tint) {
     const meshes = types[name];
     if (!meshes || meshes[0].count >= CAPS[name]) return;
-    dummy.position.set(x, y || 0, z); dummy.rotation.set(0, angle, 0); dummy.scale.setScalar(size); dummy.updateMatrix();
+    dummy.position.set(x, (y || 0) + ground(x, z), z); dummy.rotation.set(0, angle, 0); dummy.scale.setScalar(size); dummy.updateMatrix();
     meshes.forEach(m => {
       m.setMatrixAt(m.count, dummy.matrix);
       if (m.userData.tint) m.setColorAt(m.count, COLORS[tint % COLORS.length]);
@@ -85,6 +93,7 @@ window.Carte3D.vie = function (map, options = {}) {
     const zoom = map.getZoom();
     if (zoom >= 13) {
       origin = map.getCenter(); kx = 111320 * Math.cos(origin.lat * Math.PI / 180);
+      heights.clear(); base = elevation(origin);
       const roads = query('transportation').filter(f => f.properties.brunnel !== 'tunnel');
       const of = re => roads.filter(f => re.test(f.properties.class));
       // Aéroports : avions au roulage et aux portes
@@ -189,7 +198,7 @@ window.Carte3D.vie = function (map, options = {}) {
       if (!origin || map.getZoom() < 13) return;
       animate(calm ? 0 : performance.now() / 1000);
       camera.projectionMatrix = new T.Matrix4().fromArray(args.defaultProjectionData.mainMatrix)
-        .multiply(new T.Matrix4().fromArray(map.transform.getMatrixForModel(origin, 0.3)));
+        .multiply(new T.Matrix4().fromArray(map.transform.getMatrixForModel(origin, base + 0.3)));
       renderer.resetState();
       renderer.render(scene, camera);
       if (!calm && movers.length) map.triggerRepaint();

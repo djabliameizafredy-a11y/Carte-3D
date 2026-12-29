@@ -66,6 +66,7 @@ const MOODS = {
 let mood = 'jour';
 
 function applyMood() {
+  setTimeout(shadeRelief, 0);
   const m = MOODS[mood];
   night = mood === 'nuit';
   map.getStyle().layers.forEach(l => {
@@ -152,7 +153,55 @@ function declutter() {
     else if (src === 'transportation_name') map.setLayerZoomRange(l.id, 16.5, 24);
   });
 }
+// Relief : altitudes ouvertes (Terrain Tiles), ombrage, teintes d'altitude et textures du sol
+const TEXTURES = { wood:['#3f7040','#2c5531'], grass:['#86ad5c','#739a4a'], farmland:['#b9b46a','#9a9a50'], sand:['#e3cd94','#cdb477'], rock:['#9a938a','#7d766e'], wetland:['#6f9a80','#4f7d86'], ice:['#eef6fb','#d5e6f2'] };
+function texture(name) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), [ground, detail] = TEXTURES[name];
+  g.fillStyle = ground; g.fillRect(0, 0, 128, 128);
+  let seed = name.length * 97;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  g.fillStyle = detail;
+  for (let i = 0; i < 420; i++) {
+    const x = rnd() * 122, y = rnd() * 122;
+    if (name === 'farmland') g.fillRect(x, Math.floor(y / 8) * 8, 7, 3);
+    else if (name === 'wood') { g.beginPath(); g.arc(x + 3, y + 3, 1.5 + rnd() * 2.5, 0, 7); g.fill(); }
+    else g.fillRect(x, y, 1 + rnd() * 3, name === 'grass' ? 4 : 2);
+  }
+  if (mood !== 'jour') { g.fillStyle = mood === 'coucher' ? 'rgba(90,30,40,.3)' : 'rgba(8,12,22,.72)'; g.fillRect(0, 0, 128, 128); }
+  return g.getImageData(0, 0, 128, 128);
+}
+function addRelief() {
+  const layers = map.getStyle().layers;
+  const before = (layers.find(l => /^water/.test(l['source-layer'] || '')) || {}).id;
+  Object.keys(TEXTURES).forEach(name => {
+    map.addImage('sol-' + name, texture(name));
+    map.addLayer({ id: 'sol-' + name, type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], name], paint: { 'fill-pattern': 'sol-' + name, 'fill-opacity': 0.85 } }, before);
+  });
+  if (options.relief === false) return;
+  const dem = { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 14,
+    attribution: '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles (Mapzen) et ses sources</a>' };
+  map.addSource('relief', dem); map.addSource('ombres', { ...dem });
+  const firstFill = (layers.find(l => l.type === 'fill') || {}).id;
+  try {
+    map.addLayer({ id: 'altitude', type: 'color-relief', source: 'ombres', paint: { 'color-relief-opacity': 0.55, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+      0, '#8fae6a', 300, '#b4b377', 900, '#b5925f', 1800, '#8c7564', 3000, '#aaa6a4', 4200, '#ffffff'] } }, firstFill);
+  } catch (e) { console.warn('Carte3D : teintes d’altitude indisponibles.'); }
+  map.addLayer({ id: 'ombrage', type: 'hillshade', source: 'ombres', paint: { 'hillshade-exaggeration': 0.55 } }, before);
+  map.setTerrain({ source: 'relief', exaggeration: 1.2 });
+}
+function shadeRelief() {
+  Object.keys(TEXTURES).forEach(name => { if (map.getLayer('sol-' + name)) map.updateImage('sol-' + name, texture(name)); });
+  const dark = mood === 'nuit' || mood === 'tableau';
+  if (map.getLayer('altitude')) map.setPaintProperty('altitude', 'color-relief-opacity', dark ? 0.12 : mood === 'coucher' ? 0.35 : 0.55);
+  if (map.getLayer('ombrage')) {
+    map.setPaintProperty('ombrage', 'hillshade-highlight-color', dark ? '#3a4660' : '#fff4dc');
+    map.setPaintProperty('ombrage', 'hillshade-shadow-color', dark ? '#000000' : '#4a3a2c');
+  }
+}
 map.on('load', () => {
+  addRelief();
   declutter();
   map.addSource('trees', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 15, paint: {
@@ -162,7 +211,7 @@ map.on('load', () => {
   let timer;
   const later = () => { clearTimeout(timer); timer = setTimeout(() => { plantTrees(); if (life) life.refresh(); }, 700); };
   map.on('moveend', later);
-  map.on('sourcedata', e => { if (e.sourceId === 'openmaptiles') later(); });
+  map.on('sourcedata', e => { if (e.sourceId === 'openmaptiles' || e.sourceId === 'relief') later(); });
   later();
 });
 

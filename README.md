@@ -26,6 +26,7 @@ Démo : https://carte-3d-y44i.vercel.app
 | `trees` | `true` | arbres en 3D |
 | `meteo` | `false` | météo en direct et jour ou nuit automatique (Open-Meteo, voir les limites) |
 | `labels` | épurées | `'tout'` garde toutes les étiquettes du style |
+| `relief` | `true` | relief 3D, teintes d'altitude et ombrage |
 | `life` | `true` | ville vivante simulée ; charger three.js r128, `GLTFLoader.js` (0.128.0) et `vie.js`. Modèles `voiture.glb` et `objets.glb` générés par les scripts Blender de `outils/` |
 | `style` | OpenFreeMap Liberty | style de fond (schéma OpenMapTiles) |
 
@@ -39,6 +40,7 @@ L’option `meteoTarget` place le cadre météo dans l’élément de votre choi
 - La démo utilise Photon et le serveur de démonstration OSRM, non prévus pour un gros trafic.
 - Météo : Weather data by Open-Meteo.com (CC BY 4.0). API gratuite réservée à un usage non commercial, moins de 10 000 appels par jour.
 - three.js : licence MIT. Le trafic est simulé. La forme et la position des nuages sont illustratives.
+- Altitudes : Terrain Tiles (Mapzen, AWS Open Data). Attribution des sources : https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 - MapLibre GL JS : licence BSD-3-Clause.
 
 ## Licence

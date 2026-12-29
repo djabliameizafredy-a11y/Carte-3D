@@ -82,9 +82,9 @@ bpy.ops.mesh.primitive_cone_add(vertices=18,radius1=1.9,radius2=0.25,depth=6,loc
 bpy.ops.mesh.primitive_cone_add(vertices=18,radius1=1.9,radius2=0.3,depth=8,location=(-17.4,0,4.5),rotation=(0,-math.pi/2,0)); add('blanc')
 box(15.6,0,5.2,1.6,2.0,0.55,'vitre',0.15); box(0,0,4.5,24,3.86,0.3,'vitre')
 for s in (-1,1):
-    box(-1.5,s*8.5,3.5,4.6,14,0.4,'blanc',0.12,rz=s*-0.38); box(2.0,s*6.5,2.4,0.4,0.3,1.8,'gris')
-    cyl(2.6,s*6.5,2.1,1.05,4.2,'paint',14,'x',0.15); cyl(4.75,s*6.5,2.1,0.75,0.12,'noir',14,'x')
-    box(-18.5,s*3.6,5.0,2.6,6.4,0.25,'blanc',0.08,rz=s*-0.35)
+    box(-1.5,s*8.5,3.5,4.6,14,0.4,'blanc',0.12,rz=s*0.38); box(2.0,s*6.5,2.4,0.4,0.3,1.8,'gris')
+    cyl(1.4,s*6.5,2.1,1.05,4.2,'paint',14,'x',0.15); cyl(3.55,s*6.5,2.1,0.75,0.12,'noir',14,'x')
+    box(-18.5,s*3.6,5.0,2.6,6.4,0.25,'blanc',0.08,rz=s*0.35)
     cyl(-1,s*2.6,0.7,0.7,0.6,'noir',12,'y'); box(-1,s*2.6,1.9,0.3,0.3,2.2,'gris')
 box(-18,0,8.0,4.2,0.35,6.4,'paint',0.1,ry=-0.55)
 cyl(12,0,0.55,0.55,0.5,'noir',12,'y'); box(12,0,1.7,0.25,0.25,2.0,'gris')
