@@ -1,4 +1,5 @@
 /* Voitures 3D en three.js qui roulent sur les routes (licence MIT). Trafic simulé. */
+const CARTE3D_MODELE = typeof document !== 'undefined' && document.currentScript ? new URL('voiture.glb', document.currentScript.src).href : 'voiture.glb';
 window.Carte3D.voitures = function (map) {
   const T = window.THREE, scene = new T.Scene(), camera = new T.Camera(), cars = [];
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,13 +18,30 @@ window.Carte3D.voitures = function (map) {
   const wheel = new T.CylinderGeometry(0.38, 0.38, 0.28, 16); wheel.rotateX(Math.PI / 2);
   const paints = [0xe63946, 0xf1f1f1, 0x1d8cf8, 0xffb703, 0x2a9d8f, 0x9aa0a6].map(mat);
 
+  // Modèle Blender ; la forme simple reste en secours s'il ne charge pas
+  let blender = null, size = 1;
+  if (T.GLTFLoader) new T.GLTFLoader().load(CARTE3D_MODELE, gltf => {
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const name = o.material.name, color = o.material.color.clone().convertLinearToSRGB();
+      o.material = name === 'phare' || name === 'feu' ? new T.MeshBasicMaterial({ color }) : mat(color);
+      o.material.name = name;
+    });
+    blender = gltf.scene;
+    refresh();
+  }, undefined, () => console.warn('Carte3D : modèle de voiture indisponible.'));
+
   function model(paint) {
+    if (blender) {
+      const car = blender.clone(true);
+      car.traverse(o => { if (o.isMesh && o.material.name === 'paint') o.material = paint; });
+      return car;
+    }
     const car = new T.Group();
     const add = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); car.add(o); };
     add(body, paint, 0, 0, 0); add(cabin, glass, 0, 0, 0); add(top, paint, -0.35, 1.66, 0);
     for (const x of [-1.35, 1.35]) for (const z of [-0.85, 0.85]) add(wheel, black, x, 0.38, z);
     for (const z of [-0.55, 0.55]) { add(lamp, front, 2.27, 0.68, z); add(lamp, back, -2.27, 0.72, z); }
-    car.scale.setScalar(1.5);
     return car;
   }
   scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
@@ -62,7 +80,8 @@ window.Carte3D.voitures = function (map) {
     const s = c.road.steps.find(s => c.d <= s.start + s.l) || c.road.steps[0];
     const t = c.d - s.start, dx = s.dx * c.way, dz = s.dz * c.way;
     // Circulation à droite : décalage de 2,5 m
-    c.mesh.position.set(s.a.x + s.dx * t - dz * 2.5, 0, s.a.z + s.dz * t + dx * 2.5);
+    c.mesh.position.set(s.a.x + s.dx * t - dz * 1.6 * size, 0, s.a.z + s.dz * t + dx * 1.6 * size);
+    c.mesh.scale.setScalar(size);
     c.mesh.rotation.y = Math.atan2(-dz, dx);
   }
   map.addLayer({
@@ -75,6 +94,7 @@ window.Carte3D.voitures = function (map) {
       const now = performance.now(), dt = calm ? 0 : Math.min((now - last) / 1000, 0.1);
       last = now;
       if (!cars.length || map.getZoom() < 15) return;
+      size = Math.min(1.8, Math.max(1, Math.pow(2, 18 - map.getZoom())));
       cars.forEach(c => move(c, dt));
       camera.projectionMatrix = new T.Matrix4().fromArray(args.defaultProjectionData.mainMatrix)
         .multiply(new T.Matrix4().fromArray(map.transform.getMatrixForModel(origin, 0.3)));
