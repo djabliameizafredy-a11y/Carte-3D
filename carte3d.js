@@ -156,8 +156,12 @@ map.on('load', () => {
   map.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 15, paint: {
     'fill-extrusion-color': '#3f8a45', 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'] } });
   applyMood();
-  map.once('idle', plantTrees);
-  map.on('moveend', () => map.once('idle', plantTrees));
+  const traffic = options.cars !== false && window.THREE && window.Carte3D.voitures ? window.Carte3D.voitures(map) : null;
+  let timer;
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => { plantTrees(); if (traffic) traffic.refresh(); }, 700); };
+  map.on('moveend', later);
+  map.on('sourcedata', e => { if (e.sourceId === 'openmaptiles') later(); });
+  later();
 });
 
 if (MOODS[options.mood]) mood = options.mood;
@@ -197,17 +201,24 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
     fill.addColorStop(0, 'rgba(255,255,255,.9)'); fill.addColorStop(1, 'rgba(255,255,255,0)');
     p.fillStyle = fill; p.fillRect(x - r, y - r, r * 2, r * 2);
   });
-  let clouds = [], wind = 0, preview = null;
+  let clouds = [], wind = 0, from = 270, foggy = false, preview = null;
+  map.on('zoomend', () => { cancelAnimationFrame(frame); draw(); });
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let drops = [], snow = false, veil = 0, frame = 0, last = null, request = 0;
 
   function draw() {
     const w = sky.width = box.clientWidth, h = sky.height = box.clientHeight;
-    g.fillStyle = 'rgba(120,130,145,' + veil + ')'; g.fillRect(0, 0, w, h);
-    clouds.forEach(n => {
+    const far = map.getZoom() < 13;
+    g.fillStyle = 'rgba(120,130,145,' + (far || foggy ? veil : 0) + ')'; g.fillRect(0, 0, w, h);
+    const b = map.getBearing() * Math.PI / 180, a = from * Math.PI / 180, u = -Math.sin(a), v = -Math.cos(a);
+    const vx = u * Math.cos(b) - v * Math.sin(b), vy = -(u * Math.sin(b) + v * Math.cos(b));
+    if (far) clouds.forEach(n => {
       const size = w * n.s;
       g.globalAlpha = 0.45; g.drawImage(puff, n.x * (w + size) - size, n.y * h, size, size / 2); g.globalAlpha = 1;
-      if (!calm) n.x = (n.x + (0.0004 + wind * 0.00004) * n.v) % 1;
+      if (!calm) {
+        const step = (0.0004 + wind * 0.00004) * n.v;
+        n.x = (n.x + vx * step + 1) % 1; n.y = (n.y + vy * step + 1) % 1;
+      }
     });
     g.strokeStyle = 'rgba(190,215,255,.65)'; g.fillStyle = 'rgba(255,255,255,.9)';
     drops.forEach(d => {
@@ -228,6 +239,8 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
     veil = fog ? 0.4 : now.cloud_cover / 100 * 0.18;
     drops = rain || snow ? Array.from({ length: code >= 95 ? 260 : 150 }, () => ({ x: Math.random(), y: Math.random(), v: 0.7 + Math.random() * 0.6 })) : [];
     wind = now.wind_speed_10m;
+    from = now.wind_direction_10m ?? 270;
+    foggy = fog;
     clouds = Array.from({ length: Math.round(now.cloud_cover / 10) }, (_, i) => ({ x: Math.random(), y: (i % 5) * 0.13 + Math.random() * 0.08, s: 0.5 + Math.random() * 0.5, v: 0.6 + Math.random() * 0.8 }));
     cancelAnimationFrame(frame); draw();
     const label = code >= 95 ? 'Orage' : snow ? 'Neige' : rain ? 'Pluie' : fog ? 'Brouillard' : now.cloud_cover > 60 ? 'Couvert' : now.cloud_cover > 20 ? 'Nuageux' : 'Ciel dégagé';
@@ -250,7 +263,7 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
     last = { lat: c.lat, lng: c.lng, time: Date.now() };
     const mine = ++request;
     try {
-      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + c.lat.toFixed(3) + '&longitude=' + c.lng.toFixed(3) + '&current=temperature_2m,weather_code,cloud_cover,is_day,wind_speed_10m');
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + c.lat.toFixed(3) + '&longitude=' + c.lng.toFixed(3) + '&current=temperature_2m,weather_code,cloud_cover,is_day,wind_speed_10m,wind_direction_10m');
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const data = await r.json();
       if (mine === request) show(data.current);

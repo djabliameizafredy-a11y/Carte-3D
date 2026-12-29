@@ -26,6 +26,7 @@ Démo : https://carte-3d-y44i.vercel.app
 | `trees` | `true` | arbres en 3D |
 | `meteo` | `false` | météo en direct et jour ou nuit automatique (Open-Meteo, voir les limites) |
 | `labels` | épurées | `'tout'` garde toutes les étiquettes du style |
+| `cars` | `true` | voitures 3D simulées ; charger three.js r128 et `voitures.js` après `carte3d.js` |
 | `style` | OpenFreeMap Liberty | style de fond (schéma OpenMapTiles) |
 
 Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`, `carte.previewWeather('pluie')` (avec `meteo`).
@@ -37,6 +38,7 @@ L’option `meteoTarget` place le cadre météo dans l’élément de votre choi
 - Données © contributeurs OpenStreetMap, tuiles OpenFreeMap (OpenMapTiles). Gardez l'attribution affichée.
 - La démo utilise Photon et le serveur de démonstration OSRM, non prévus pour un gros trafic.
 - Météo : Weather data by Open-Meteo.com (CC BY 4.0). API gratuite réservée à un usage non commercial, moins de 10 000 appels par jour.
+- three.js : licence MIT. Le trafic est simulé. La forme et la position des nuages sont illustratives.
 - MapLibre GL JS : licence BSD-3-Clause.
 
 ## Licence
