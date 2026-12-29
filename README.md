@@ -45,6 +45,17 @@ nasa.events(true);                                  // incendies, tempêtes, vol
 
 We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 
+## Monuments 3D
+
+Chargez `monuments.js` après three.js et `GLTFLoader.js`, puis :
+
+```js
+const monuments = Carte3D.monuments(carte.map);
+carte.map.on('load', () => monuments.add({ name: 'Mon lieu', lng: 2.29, lat: 48.85, file: 'mon-modele.glb', heading: 0 }));
+```
+
+Le Monument de l’Indépendance de Lomé est une version stylisée, faite d’après des descriptions (dimensions et orientation estimées). L’œuvre originale reste à ses auteurs (Georges Coustère et Paul Ahyi).
+
 ## Crédits et limites
 
 - Données © contributeurs OpenStreetMap, tuiles OpenFreeMap (OpenMapTiles). Gardez l'attribution affichée.

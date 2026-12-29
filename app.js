@@ -25,6 +25,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false);
 $('panel').addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('form')) menu(false); });
 
 const nasa = Carte3D.nasa(map);
+Carte3D.monuments(map);
 // Les données NASA se regardent de loin
 const fromSpace = () => { if (map.getZoom() > 6) map.flyTo({ zoom: 3, pitch: 0, bearing: 0 }); };
 $('nasa').onchange = e => {
