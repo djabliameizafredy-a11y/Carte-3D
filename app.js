@@ -70,6 +70,18 @@ $('night').onclick = () => {
   $('night').textContent = night ? 'Jour' : 'Nuit';
 };
 
+function menu(open) {
+  $('panel').classList.toggle('open', open);
+  $('menu').textContent = open ? '✕' : '☰';
+  $('menu').setAttribute('aria-expanded', open);
+  $('menu').setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+}
+$('menu').onclick = () => menu(!$('panel').classList.contains('open'));
+map.on('click', () => menu(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+// Une action choisie referme le menu pour laisser voir la carte
+$('panel').addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('form')) menu(false); });
+
 $('world').onclick = () => map.flyTo({ center: here, zoom: 1.5, pitch: 0, bearing: 0 });
 
 $('me').onclick = () => {
