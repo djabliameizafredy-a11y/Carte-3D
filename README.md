@@ -27,7 +27,8 @@ Démo : https://carte-3d-y44i.vercel.app
 | `meteo` | `false` | météo en direct et jour ou nuit automatique (Open-Meteo, voir les limites) |
 | `style` | OpenFreeMap Liberty | style de fond (schéma OpenMapTiles) |
 
-Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`.
+Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`, `carte.previewWeather('pluie')` (avec `meteo`).
+L’option `meteoTarget` place le cadre météo dans l’élément de votre choix.
 `carte.map` donne accès à la carte MapLibre.
 
 ## Crédits et limites

@@ -3,7 +3,7 @@ const say = t => $('msg').textContent = t;
 let here = [1.2123, 6.1319];   // Lomé par défaut
 let request = 0;
 
-const carte = Carte3D.create({ container: 'map', center: here, meteo: true,
+const carte = Carte3D.create({ container: 'map', center: here, meteo: true, meteoTarget: $('panel'),
   onMood: label => { $('night').textContent = label; } });
 const map = carte.map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
@@ -23,6 +23,8 @@ map.on('click', () => menu(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 // Une action choisie referme le menu pour laisser voir la carte
 $('panel').addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('form')) menu(false); });
+
+$('preview').onchange = e => { carte.previewWeather(e.target.value); menu(false); };
 
 $('world').onclick = () => map.flyTo({ center: here, zoom: 1.5, pitch: 0, bearing: 0 });
 

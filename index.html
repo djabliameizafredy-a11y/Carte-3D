@@ -14,7 +14,7 @@ input,button{font:inherit;padding:8px;border-radius:6px;border:1px solid #c5ced8
 input{box-sizing:border-box;width:100%}
 button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
 #results button{display:block;width:100%;text-align:left}
-#msg{position:fixed;left:10px;right:56px;bottom:12px;z-index:1;background:#fff;border-radius:8px;padding:9px 12px;box-shadow:0 2px 8px #0004}
+#msg{margin-top:12px}
 #msg:empty{display:none}
 @media(prefers-reduced-motion:reduce){#panel{transition:none}}
 </style></head><body>
@@ -24,8 +24,12 @@ button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
   <form id="search"><input id="q" placeholder="Ville, rue ou lieu dans le monde" autocomplete="off"></form>
   <div id="results"></div>
   <button id="me">Ma position</button><button id="world">Voir le globe</button><button id="night">Coucher de soleil</button><button id="clear">Effacer le trajet</button>
+  <label for="preview" style="display:block;margin-top:12px">Météo affichée</label>
+  <select id="preview" style="font:inherit;width:100%;padding:8px;margin-top:4px">
+    <option value="">En direct</option><option value="nuages">Aperçu : nuages</option><option value="pluie">Aperçu : pluie</option><option value="neige">Aperçu : neige</option><option value="orage">Aperçu : orage</option>
+  </select>
+  <div id="msg">Cherchez une destination.</div>
 </div>
-<div id="msg">Touchez ☰ pour chercher un lieu.</div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="carte3d.js"></script>
 <script src="app.js"></script>

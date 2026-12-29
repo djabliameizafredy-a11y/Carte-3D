@@ -145,11 +145,11 @@ map.on('load', () => {
 
 if (MOODS[options.mood]) mood = options.mood;
 let manual = !!options.mood;
-if (options.meteo) window.Carte3D.meteo(map, day => {
+const weather = options.meteo && window.Carte3D.meteo(map, day => {
   if (manual) return;
   change(day ? 'jour' : 'nuit');
   if (options.onMood) options.onMood(MOODS[mood].bouton);
-});
+}, options.meteoTarget);
 function setMood(name) { manual = true; change(name); }
 function change(name) {
   if (!MOODS[name]) return;
@@ -158,24 +158,40 @@ function change(name) {
 }
 return {
   map, setMood,
+  previewWeather: kind => weather && weather.preview(kind),
   getMood: () => mood,
   nextMood() { setMood(MOODS[mood].suivant); return MOODS[mood].bouton; }
 };
 } };
 
 /* Météo en direct : données Open-Meteo.com (CC BY 4.0, API gratuite non commerciale) */
-window.Carte3D.meteo = function (map, onDayChange) {
+window.Carte3D.meteo = function (map, onDayChange, target) {
   const box = map.getContainer();
   const make = (tag, css) => { const e = document.createElement(tag); e.style.cssText = css; box.appendChild(e); return e; };
   const sky = make('canvas', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none');
-  const badge = make('div', 'position:absolute;left:10px;bottom:62px;background:#fff;color:#122;padding:6px 10px;border-radius:8px;font:13px system-ui;box-shadow:0 2px 8px #0004;display:none');
+  const badge = make('div', (target ? 'margin-top:12px;border:1px solid #c5ced8;' : 'position:absolute;left:10px;bottom:62px;') + 'background:#fff;color:#122;padding:6px 10px;border-radius:8px;font:13px system-ui;box-shadow:0 2px 8px #0004;display:none');
+  if (target) target.appendChild(badge);
   const g = sky.getContext('2d');
+  // Un nuage est dessiné une fois, puis réutilisé
+  const puff = document.createElement('canvas'); puff.width = 256; puff.height = 128;
+  const p = puff.getContext('2d');
+  [[70,75,48],[115,58,56],[165,70,50],[200,85,34],[125,85,42]].forEach(([x, y, r]) => {
+    const fill = p.createRadialGradient(x, y, 0, x, y, r);
+    fill.addColorStop(0, 'rgba(255,255,255,.9)'); fill.addColorStop(1, 'rgba(255,255,255,0)');
+    p.fillStyle = fill; p.fillRect(x - r, y - r, r * 2, r * 2);
+  });
+  let clouds = [], wind = 0, preview = null;
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let drops = [], snow = false, veil = 0, frame = 0, last = null, request = 0;
 
   function draw() {
     const w = sky.width = box.clientWidth, h = sky.height = box.clientHeight;
     g.fillStyle = 'rgba(120,130,145,' + veil + ')'; g.fillRect(0, 0, w, h);
+    clouds.forEach(n => {
+      const size = w * n.s;
+      g.globalAlpha = 0.45; g.drawImage(puff, n.x * (w + size) - size, n.y * h, size, size / 2); g.globalAlpha = 1;
+      if (!calm) n.x = (n.x + (0.0004 + wind * 0.00004) * n.v) % 1;
+    });
     g.strokeStyle = 'rgba(190,215,255,.65)'; g.fillStyle = 'rgba(255,255,255,.9)';
     drops.forEach(d => {
       const x = d.x * w, y = d.y * h;
@@ -184,7 +200,7 @@ window.Carte3D.meteo = function (map, onDayChange) {
       else { g.moveTo(x, y); g.lineTo(x - 3, y + 16); g.stroke(); }
       if (!calm) { d.y = (d.y + (snow ? 0.002 : 0.018) * d.v) % 1; }
     });
-    if (drops.length && !calm) frame = requestAnimationFrame(draw);
+    if ((drops.length || clouds.length) && !calm) frame = requestAnimationFrame(draw);
   }
 
   function show(now) {
@@ -194,19 +210,23 @@ window.Carte3D.meteo = function (map, onDayChange) {
     const fog = code === 45 || code === 48;
     veil = fog ? 0.4 : now.cloud_cover / 100 * 0.18;
     drops = rain || snow ? Array.from({ length: code >= 95 ? 260 : 150 }, () => ({ x: Math.random(), y: Math.random(), v: 0.7 + Math.random() * 0.6 })) : [];
+    wind = now.wind_speed_10m;
+    clouds = Array.from({ length: Math.round(now.cloud_cover / 10) }, (_, i) => ({ x: Math.random(), y: (i % 5) * 0.13 + Math.random() * 0.08, s: 0.5 + Math.random() * 0.5, v: 0.6 + Math.random() * 0.8 }));
     cancelAnimationFrame(frame); draw();
     const label = code >= 95 ? 'Orage' : snow ? 'Neige' : rain ? 'Pluie' : fog ? 'Brouillard' : now.cloud_cover > 60 ? 'Couvert' : now.cloud_cover > 20 ? 'Nuageux' : 'Ciel dégagé';
     badge.style.display = 'block';
     badge.innerHTML = '<b></b><br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>';
     badge.firstChild.textContent = Math.round(now.temperature_2m) + ' °C, ' + label + ', vent ' + Math.round(now.wind_speed_10m) + ' km/h';
-    onDayChange(now.is_day === 1);
+    if (preview) badge.firstChild.textContent = 'Aperçu, pas la météo réelle : ' + label;
+    else onDayChange(now.is_day === 1);
   }
   function hide() {
-    request++; last = null; drops = []; veil = 0;
+    request++; last = null; drops = []; clouds = []; veil = 0;
     cancelAnimationFrame(frame); draw(); badge.style.display = 'none';
   }
 
   async function update() {
+    if (preview) return;
     if (map.getZoom() < 8) return hide();
     const c = map.getCenter().wrap();
     if (last && Date.now() - last.time < 600000 && Math.abs(c.lat - last.lat) < 0.05 && Math.abs(c.lng - last.lng) < 0.05) return;
@@ -224,4 +244,11 @@ window.Carte3D.meteo = function (map, onDayChange) {
   map.on('moveend', update);
   setInterval(update, 600000);
   update();
+  const SAMPLES = { nuages: 3, pluie: 63, neige: 73, orage: 95 };
+  return { preview(kind) {
+    preview = SAMPLES[kind] ? kind : null;
+    request++; last = null;
+    if (preview) show({ weather_code: SAMPLES[kind], cloud_cover: 90, temperature_2m: 0, wind_speed_10m: 20 });
+    else update();
+  } };
 };
