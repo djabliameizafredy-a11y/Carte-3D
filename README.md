@@ -26,7 +26,7 @@ Démo : https://carte-3d-y44i.vercel.app
 | `trees` | `true` | arbres en 3D |
 | `meteo` | `false` | météo en direct et jour ou nuit automatique (Open-Meteo, voir les limites) |
 | `labels` | épurées | `'tout'` garde toutes les étiquettes du style |
-| `relief` | `true` | relief 3D, teintes d'altitude et ombrage |
+| `relief` | `true` | relief 3D vu de loin (sous le zoom 13,5), teintes d’altitude et ombrage |
 | `life` | `true` | ville vivante simulée ; charger three.js r128, `GLTFLoader.js` (0.128.0) et `vie.js`. Modèles `voiture.glb` et `objets.glb` générés par les scripts Blender de `outils/` |
 | `style` | OpenFreeMap Liberty | style de fond (schéma OpenMapTiles) |
 

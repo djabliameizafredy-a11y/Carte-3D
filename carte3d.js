@@ -79,7 +79,7 @@ const MOODS = {
 let mood = 'jour';
 
 function applyMood() {
-  setTimeout(shadeRelief, 0);
+  setTimeout(() => { shadeRelief(); shadeRoads(); }, 0);
   const m = MOODS[mood];
   night = mood === 'nuit';
   map.getStyle().layers.forEach(l => {
@@ -89,7 +89,7 @@ function applyMood() {
       const color = src === 'water' ? m.eau : (src === 'park' || /wood|grass|park|pitch|cemetery/.test(l.id)) ? m.vert : src === 'landuse' ? m.sol : null;
       if (color) map.setPaintProperty(l.id, 'fill-color', color);
     }
-    if (l.type === 'line' && src === 'transportation' && !/rail|path/.test(l.id)) map.setPaintProperty(l.id, 'line-color', /casing/.test(l.id) ? m.sol : m.route);
+    if (l.type === 'line' && src === 'transportation' && !/rail|path|^rue-/.test(l.id)) map.setPaintProperty(l.id, 'line-color', /casing/.test(l.id) ? m.sol : m.route);
     if (l.type === 'symbol') {
       const dark = mood === 'nuit' || mood === 'tableau';
       map.setPaintProperty(l.id, 'text-color', dark ? '#c3ccda' : '#2c3440');
@@ -215,13 +215,42 @@ function addWaves() {
   let t = 0;
   if (!calm) setInterval(() => { if (map.getZoom() >= 10 && !document.hidden) map.updateImage('vagues', waves(t += 0.5)); }, 200);
 }
+// Routes à l'échelle (mètres) : trottoirs, bordures, chaussée et marquages
+const ROAD_WIDTHS = ['match', ['get', 'class'], 'motorway', 15, 'trunk', 13, 'primary', 11.5, 'secondary', 10, 'tertiary', 8.5, 'minor', 7, 'service', 4, 7];
+function metres(extra, factor = 1) {
+  const at = zoom => ['*', ['+', ['*', ROAD_WIDTHS, factor], extra], Math.pow(2, zoom) / 78271];
+  return ['interpolate', ['exponential', 2], ['zoom'], 15, at(15), 21, at(21)];
+}
+function addRoads() {
+  const layers = map.getStyle().layers;
+  // Les routes simples du fond de carte s'arrêtent là où les nôtres commencent
+  layers.forEach(l => {
+    if (l.type === 'line' && l['source-layer'] === 'transportation' && !/rail|path|pedestrian|ferry|pier/.test(l.id)) map.setLayerZoomRange(l.id, l.minzoom || 0, 15);
+  });
+  const before = (layers.find(l => l.type === 'symbol') || {}).id;
+  const filter = ['all', ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service'], true, false], ['!=', ['get', 'brunnel'], 'tunnel']];
+  const main = ['all', filter, ['match', ['get', 'class'], ['service'], false, true]];
+  const add = (id, paint, cap, only) => map.addLayer({ id, type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', minzoom: 15,
+    filter: only || filter, layout: { 'line-cap': cap || 'round', 'line-join': 'round' }, paint }, before);
+  add('rue-trottoir', { 'line-width': metres(5) });
+  add('rue-bordure', { 'line-width': metres(0.7) });
+  add('rue-chaussee', { 'line-width': metres(0) });
+  add('rue-rives', { 'line-gap-width': metres(-1.2), 'line-width': metres(0.15, 0) }, 'butt', main);
+  add('rue-axe', { 'line-width': metres(0.2, 0), 'line-dasharray': [14, 14] }, 'butt', main);
+}
+function shadeRoads() {
+  const dark = mood === 'nuit' || mood === 'tableau';
+  const colors = { trottoir: dark ? '#353b47' : '#cbbfae', bordure: dark ? '#6a7383' : '#efe9de', chaussee: dark ? '#20252e' : '#50545b',
+    rives: dark ? '#aab4c4' : '#f4f4f0', axe: dark ? '#e6c35c' : '#ffd23f' };
+  Object.entries(colors).forEach(([name, color]) => { if (map.getLayer('rue-' + name)) map.setPaintProperty('rue-' + name, 'line-color', color); });
+}
 function addRelief() {
   const layers = map.getStyle().layers;
   const before = (layers.find(l => /^water/.test(l['source-layer'] || '')) || {}).id;
   Object.keys(TEXTURES).forEach(name => {
-    map.addImage('sol-' + name, texture(name));
+    map.addImage('sol-' + name, texture(name), { pixelRatio: 2 });
     map.addLayer({ id: 'sol-' + name, type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover',
-      filter: ['==', ['get', 'class'], name], paint: { 'fill-pattern': 'sol-' + name, 'fill-opacity': 0.85 } }, before);
+      filter: ['==', ['get', 'class'], name], paint: { 'fill-pattern': 'sol-' + name, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.75, 16, 0.3] } }, before);
   });
   if (options.relief === false) return;
   const dem = { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 14,
@@ -229,11 +258,17 @@ function addRelief() {
   map.addSource('relief', dem); map.addSource('ombres', { ...dem });
   const firstFill = (layers.find(l => l.type === 'fill') || {}).id;
   try {
-    map.addLayer({ id: 'altitude', type: 'color-relief', source: 'ombres', paint: { 'color-relief-opacity': 0.55, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+    map.addLayer({ id: 'altitude', type: 'color-relief', source: 'ombres', maxzoom: 14, paint: { 'color-relief-opacity': 0.55, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
       0, '#8fae6a', 300, '#b4b377', 900, '#b5925f', 1800, '#8c7564', 3000, '#aaa6a4', 4200, '#ffffff'] } }, firstFill);
   } catch (e) { console.warn('Carte3D : teintes d’altitude indisponibles.'); }
-  map.addLayer({ id: 'ombrage', type: 'hillshade', source: 'ombres', paint: { 'hillshade-exaggeration': 0.55 } }, before);
-  map.setTerrain({ source: 'relief', exaggeration: 1.2 });
+  map.addLayer({ id: 'ombrage', type: 'hillshade', source: 'ombres', paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 14, 0] } }, before);
+  let raised = null;
+  const level = () => {
+    const wanted = map.getZoom() < 13.5;
+    if (wanted !== raised) { raised = wanted; map.setTerrain(wanted ? { source: 'relief', exaggeration: 1 } : null); }
+  };
+  map.on('zoomend', level);
+  level();
 }
 function shadeRelief() {
   Object.keys(TEXTURES).forEach(name => { if (map.getLayer('sol-' + name)) map.updateImage('sol-' + name, texture(name)); });
@@ -246,6 +281,7 @@ function shadeRelief() {
 }
 map.on('load', () => {
   addRelief();
+  addRoads();
   addWaves();
   declutter();
   map.addSource('trees', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
