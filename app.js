@@ -4,13 +4,13 @@ let here = [1.2123, 6.1319];   // Lomé par défaut
 let request = 0;
 
 const carte = Carte3D.create({ container: 'map', center: here, meteo: true, mood: 'tableau', meteoTarget: $('panel'),
-  onMood: label => { $('night').textContent = label; } });
+  onMood: label => { $('night').textContent = label; setTimeout(() => buildings.refresh(), 50); } });
 const map = carte.map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
 const marker = new maplibregl.Marker({ color: '#ef4444' }).setLngLat(here).addTo(map);
 let destMarker;
 
-$('night').onclick = () => { $('night').textContent = carte.nextMood(); };
+$('night').onclick = () => { $('night').textContent = carte.nextMood(); setTimeout(() => buildings.refresh(), 50); };
 
 function menu(open) {
   $('panel').classList.toggle('open', open);
@@ -26,6 +26,8 @@ $('panel').addEventListener('click', e => { if (e.target.closest('button') && !e
 
 const nasa = Carte3D.nasa(map);
 Carte3D.monuments(map);
+const buildings = Carte3D.batiments(map);
+$('footprints').onchange = e => buildings.set(e.target.checked);
 // Les données NASA se regardent de loin
 const fromSpace = () => { if (map.getZoom() > 6) map.flyTo({ zoom: 3, pitch: 0, bearing: 0 }); };
 $('nasa').onchange = e => {

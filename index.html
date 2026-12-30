@@ -53,6 +53,7 @@ button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
     <label style="display:block"><input type="checkbox" data-show="arbres" checked style="width:auto"> Arbres</label>
     <label style="display:block"><input type="checkbox" data-show="ambiance" checked style="width:auto"> Fontaines et fumée</label>
     <label style="display:block"><input type="checkbox" data-show="meteo" checked style="width:auto"> Météo</label>
+    <label style="display:block"><input type="checkbox" id="footprints" checked style="width:auto"> Bâtiments Google et Microsoft</label>
     <label style="display:block;margin-top:8px"><input type="checkbox" data-show="leger" style="width:auto"> Mode téléphone léger</label>
   </fieldset>
   <label for="preview" style="display:block;margin-top:12px">Météo affichée</label>
@@ -65,10 +66,12 @@ button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.18.1/meshopt_decoder.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pmtiles@3.2.1/dist/pmtiles.js"></script>
 <script src="carte3d.js"></script>
 <script src="bruit.js"></script>
 <script src="vie.js"></script>
 <script src="nasa.js"></script>
 <script src="monuments.js"></script>
+<script src="batiments.js"></script>
 <script src="app.js"></script>
 </body></html>

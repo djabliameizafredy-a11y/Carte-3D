@@ -60,6 +60,10 @@ carte.map.on('load', () => monuments.add({ name: 'Mon lieu', lng: 2.29, lat: 48.
 
 La tour Eiffel et les pyramides de Gizeh sont des modèles simplifiés (`outils/sites_blender.py`). Le Monument de l’Indépendance de Lomé est une version stylisée, faite d’après des descriptions (dimensions et orientation estimées). L’œuvre originale reste à ses auteurs (Georges Coustère et Paul Ahyi).
 
+## Bâtiments Google Open Buildings et Microsoft (facultatif)
+
+Chargez `pmtiles` (3.x) puis `batiments.js`, et appelez `Carte3D.batiments(carte.map)`. Les empreintes complètent les bâtiments OpenStreetMap ; leur hauteur est estimée d’après leur surface. Données sous licence ODbL (attribution affichée), hébergées par Source Cooperative.
+
 ## Crédits et limites
 
 - Données © contributeurs OpenStreetMap, tuiles OpenFreeMap (OpenMapTiles). Gardez l'attribution affichée.
