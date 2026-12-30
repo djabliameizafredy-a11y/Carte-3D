@@ -46,6 +46,16 @@ for i in range(8):
     box(0.27+1.1*math.cos(a), 1.1*math.sin(a), 5.75, 2.2, 0.42, 0.06, 'palme', ry=0.28*math.cos(a), rz=a)
     box(0.27+2.45*math.cos(a), 2.45*math.sin(a), 5.25, 0.9, 0.24, 0.05, 'palme', rz=a)
 ball(0.27,0,5.75,0.35,'palme'); done('palmier')
+# Cocotier : tronc penché, palmes retombantes et noix de coco
+for i in range(8):
+    t = i/7; x = 2.2*t*t
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.24-0.11*t, radius2=0.21-0.11*t, depth=1.08, location=(x,0,0.52+i*0.98), rotation=(0, math.atan(0.62*t), 0)); add('tronc')
+for i in range(10):
+    a = i*math.tau/10 + 0.2
+    for r, z, l, w, tilt in ((0.9,8.15,1.9,0.55,-0.1), (2.3,7.85,1.5,0.42,0.42), (3.3,7.1,1.1,0.22,0.95)):
+        box(2.2+r*math.cos(a), r*math.sin(a), z, l, w, 0.05, 'palme', ry=tilt*math.cos(a), rz=a)
+for x,y in ((2.45,0.1),(2.05,0.28),(2.05,-0.22),(2.3,-0.3)): ball(x,y,7.65,0.2,'tronc',1,2)
+done('cocotier')
 # Personne (chemise = couleur variable)
 for s in (-1,1):
     cyl(0,s*0.12,0.43,0.09,0.86,'jean',8); box(0.05,s*0.12,0.04,0.26,0.13,0.09,'noir',0.02)

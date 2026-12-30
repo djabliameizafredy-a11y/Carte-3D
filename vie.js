@@ -8,7 +8,10 @@ window.Carte3D.vie = function (map, options = {}) {
   const T = window.THREE, scene = new T.Scene(), camera = new T.Camera();
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const types = {}, COLORS = [0xe63946, 0xf1f1f1, 0x1d8cf8, 0xffb703, 0x2a9d8f, 0x9aa0a6, 0x8e5bd6, 0xf77f00].map(c => new T.Color(c));
-  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 320, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450 };
+  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 320, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450, cocotier: 260, zebra: 1600, poteau: 90, tete: 90, lampe: 90 };
+  const LIGHTS = [0xff3030, 0xffb000, 0x22e06a].map(c => new T.Color(c));
+  const WIDTHS = { motorway: 15, trunk: 13, primary: 11.5, secondary: 10, tertiary: 8.5, minor: 7 };
+  let lights = [];
   const ROOFS = [0xb5523b, 0x8f3f2f, 0x9aa3ab, 0x4f6d8c, 0x9c6b43, 0x6e7378].map(c => new T.Color(c));
   const dummy = new T.Object3D();
   scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
@@ -45,7 +48,10 @@ window.Carte3D.vie = function (map, options = {}) {
     dummy.position.set(x, (y || 0) + ground(x, z), z); dummy.rotation.set(0, angle, 0); Array.isArray(size) ? dummy.scale.set(...size) : dummy.scale.setScalar(size); dummy.updateMatrix();
     meshes.forEach(m => {
       m.setMatrixAt(m.count, dummy.matrix);
-      if (m.userData.tint) m.setColorAt(m.count, (name === 'pignon' ? ROOFS : COLORS)[tint % (name === 'pignon' ? ROOFS : COLORS).length]);
+      if (m.userData.tint) {
+        const palette = name === 'pignon' ? ROOFS : name === 'lampe' ? LIGHTS : COLORS;
+        m.setColorAt(m.count, palette[tint % palette.length]);
+      }
       m.count++;
     });
   }
@@ -65,7 +71,56 @@ window.Carte3D.vie = function (map, options = {}) {
     mesh.setColorAt(0, ROOFS[0]);
     scene.add(mesh); types.pignon = [mesh];
   })();
-  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne'], STILL = ['arbre', 'palmier', 'lampadaire', 'toit', 'pignon'];
+  // Marquages et feux : formes simples créées ici
+  function shape(name, geometry, color, tint) {
+    const mesh = new T.InstancedMesh(geometry, new T.MeshBasicMaterial({ color }), CAPS[name]);
+    mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = !!tint;
+    if (tint) mesh.setColorAt(0, LIGHTS[0]);
+    scene.add(mesh); types[name] = [mesh];
+  }
+  shape('zebra', new T.BoxGeometry(3, 0.04, 0.5), 0xd9dde3);
+  shape('poteau', new T.BoxGeometry(0.16, 4, 0.16).translate(0, 2, 0), 0x4b515c);
+  shape('tete', new T.BoxGeometry(0.34, 1.15, 0.34).translate(0, 4.5, 0), 0x14161a);
+  shape('lampe', new T.SphereGeometry(0.22, 8, 6), 0xffffff, true);
+
+  // Un carrefour : un point d'où partent au moins trois rues
+  function crossings(roads) {
+    const nodes = new Map();
+    roads.forEach(f => {
+      const width = WIDTHS[f.properties.class];
+      if (!width) return;
+      lines(f).forEach(line => {
+        const p = line.map(local);
+        p.forEach((a, i) => [p[i - 1], p[i + 1]].forEach(b => {
+          if (!b || Math.hypot(a.x, a.z) > 300) return;
+          const length = Math.hypot(b.x - a.x, b.z - a.z);
+          if (length < 4) return;
+          const key = Math.round(a.x / 2) + ':' + Math.round(a.z / 2);
+          if (!nodes.has(key)) nodes.set(key, { x: a.x, z: a.z, arms: [] });
+          const arm = { dx: (b.x - a.x) / length, dz: (b.z - a.z) / length, width, length }, arms = nodes.get(key).arms;
+          if (!arms.some(o => o.dx * arm.dx + o.dz * arm.dz > 0.94)) arms.push(arm);
+        }));
+      });
+    });
+    const done = [];
+    [...nodes.values()].filter(n => n.arms.length >= 3).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).forEach(n => {
+      if (done.length >= 25 || done.some(o => Math.hypot(o.x - n.x, o.z - n.z) < 35)) return;
+      done.push(n);
+      const widest = Math.max(...n.arms.map(a => a.width)), signals = widest >= 8.5;
+      n.arms.forEach(arm => {
+        const d = widest / 2 + 3, angle = Math.atan2(-arm.dz, arm.dx);
+        if (arm.length < d + 2) return;
+        const x = n.x + arm.dx * d, z = n.z + arm.dz * d;
+        for (let k = -arm.width / 2 + 0.7; k <= arm.width / 2 - 0.5; k += 1.1) place('zebra', x - arm.dz * k, z + arm.dx * k, angle, 1, -0.15, 0);
+        if (!signals) return;
+        // Feu à droite (ou à gauche) du conducteur qui arrive
+        const side = (arm.width / 2 + 1.2) * hand, px = x + arm.dz * side + arm.dx * 2, pz = z - arm.dx * side + arm.dz * 2;
+        place('poteau', px, pz, angle, 1, 0, 0); place('tete', px, pz, angle, 1, 0, 0);
+        lights.push({ x: px + arm.dx * 0.2, z: pz + arm.dz * 0.2, group: Math.abs(arm.dx) > Math.abs(arm.dz) ? 0 : 1 });
+      });
+    });
+  }
+  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne', 'lampe'], STILL = ['arbre', 'palmier', 'cocotier', 'lampadaire', 'toit', 'pignon', 'zebra', 'poteau', 'tete'];
   let still = [];   // personnes et avions à l'arrêt
 
   const local = ([lng, lat]) => ({ x: (lng - origin.lng) * kx, z: (origin.lat - lat) * 111320 });
@@ -106,7 +161,7 @@ window.Carte3D.vie = function (map, options = {}) {
   }
 
   function refresh() {
-    movers = []; still = []; clear(MOVING.concat(STILL));
+    movers = []; still = []; lights = []; clear(MOVING.concat(STILL));
     const zoom = map.getZoom();
     if (zoom >= 13) {
       origin = map.getCenter(); kx = 111320 * Math.cos(origin.lat * Math.PI / 180);
@@ -153,6 +208,18 @@ window.Carte3D.vie = function (map, options = {}) {
         big.slice(0, 20).forEach(path => {
           for (let d = 10; d < path.length; d += 38) { const p = at(path, d); place('lampadaire', p.x - p.dz * 6, p.z + p.dx * 6, Math.atan2(-p.dx, -p.dz), 1, 0, 0); }
         });
+        crossings(roads);
+        // Cocotiers sur les plages tropicales
+        if (options.trees !== false && Math.abs(origin.lat) < 28) {
+          const seen = new Set();
+          query('landcover').filter(f => f.properties.subclass === 'beach').forEach(f => rings(f).forEach(r => {
+            const ring = r.map(local);
+            for (let x = -420; x <= 420; x += 11) for (let z = -420; z <= 420; z += 11) {
+              const h = hash(x, z), ox = x + h % 7 - 3, oz = z + h % 5 - 2, key = x + ':' + z;
+              if (h % 3 && !seen.has(key) && inside(ox, oz, ring)) { seen.add(key); place('cocotier', ox, oz, h % 6, 0.8 + h % 4 / 10, 0, 0); }
+            }
+          }));
+        }
         // Arbres : palmiers sous les tropiques, feuillus ailleurs
         if (options.trees !== false) {
           const tree = Math.abs(origin.lat) < 26 ? 'palmier' : 'arbre', used = new Set();
@@ -206,6 +273,11 @@ window.Carte3D.vie = function (map, options = {}) {
   function animate(time) {
     clear(MOVING);
     const zoom = map.getZoom(), size = Math.min(1.6, Math.max(1, Math.pow(2, 17.5 - zoom)));
+    lights.forEach(l => {
+      // Cycle de 12 s : vert, orange puis rouge, en alternance entre les deux axes
+      const t = (time + l.group * 6) % 12, state = t < 5 ? 2 : t < 6 ? 1 : 0;
+      place('lampe', l.x, l.z, 0, 1, 4.87 - state * 0.37, state);
+    });
     still.forEach(s => { if (s[0] === 'avion' || zoom >= 15.5) place(...s); });
     movers.forEach(m => {
       if (zoom < 15 && m.type !== 'avion' && m.type !== 'wagon') return;
@@ -238,7 +310,7 @@ window.Carte3D.vie = function (map, options = {}) {
       if (types.pignon) types.pignon[0].material.color.setScalar(window.Carte3D.dark ? 0.4 : 1);
       renderer.resetState();
       renderer.render(scene, camera);
-      if (!calm && movers.length && !pending) pending = setTimeout(() => { pending = 0; map.triggerRepaint(); }, 33);
+      if (!calm && (movers.length || lights.length) && !pending) pending = setTimeout(() => { pending = 0; map.triggerRepaint(); }, 33);
     }
   });
   return { refresh, register, types, movers: () => movers };
