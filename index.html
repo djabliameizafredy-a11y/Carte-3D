@@ -46,6 +46,15 @@ button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
     <input type="range" id="day" min="1" max="30" value="30" style="padding:0;margin-top:6px">
   </div>
   <label style="display:block;margin-top:10px"><input type="checkbox" id="events" style="width:auto"> Incendies, tempêtes, volcans</label>
+  <fieldset style="border:1px solid #343b49;border-radius:6px;margin-top:12px;padding:8px">
+    <legend>Afficher</legend>
+    <label style="display:block"><input type="checkbox" data-show="trafic" checked style="width:auto"> Véhicules, trains, avions</label>
+    <label style="display:block"><input type="checkbox" data-show="pietons" checked style="width:auto"> Passants</label>
+    <label style="display:block"><input type="checkbox" data-show="arbres" checked style="width:auto"> Arbres</label>
+    <label style="display:block"><input type="checkbox" data-show="ambiance" checked style="width:auto"> Fontaines et fumée</label>
+    <label style="display:block"><input type="checkbox" data-show="meteo" checked style="width:auto"> Météo</label>
+    <label style="display:block;margin-top:8px"><input type="checkbox" data-show="leger" style="width:auto"> Mode téléphone léger</label>
+  </fieldset>
   <label for="preview" style="display:block;margin-top:12px">Météo affichée</label>
   <select id="preview" style="font:inherit;width:100%;padding:8px;margin-top:4px">
     <option value="">En direct</option><option value="nuages">Aperçu : nuages</option><option value="pluie">Aperçu : pluie</option><option value="neige">Aperçu : neige</option><option value="orage">Aperçu : orage</option>

@@ -48,6 +48,19 @@ $('events').onchange = async e => {
   catch (err) { e.target.checked = false; say('Événements NASA indisponibles : ' + err.message); }
 };
 
+// Choix d'affichage, gardés sur ce téléphone
+let choices = {};
+try { choices = JSON.parse(localStorage.getItem('carte3d-affichage')) || {}; } catch (e) { choices = {}; }
+document.querySelectorAll('[data-show]').forEach(box => {
+  const name = box.dataset.show;
+  if (name in choices) { box.checked = choices[name]; map.once('load', () => carte.setShow(name, box.checked)); }
+  box.onchange = () => {
+    carte.setShow(name, box.checked);
+    choices[name] = box.checked;
+    try { localStorage.setItem('carte3d-affichage', JSON.stringify(choices)); } catch (e) { /* stockage indisponible */ }
+  };
+});
+
 $('places').onchange = e => {
   if (!e.target.value) return;
   const [lng, lat, zoom] = e.target.value.split(',').map(Number);

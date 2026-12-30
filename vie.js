@@ -76,9 +76,14 @@ window.Carte3D.vie = function (map, options = {}) {
     });
     types[name] = meshes;
   }
+  const GROUPS = { voiture: 'trafic', moto: 'trafic', bus: 'trafic', wagon: 'trafic', avion: 'trafic', personne: 'pietons',
+    arbre: 'arbres', palmier: 'arbres', cocotier: 'arbres', goutte: 'ambiance', fumee: 'ambiance', bassin: 'ambiance', cheminee: 'ambiance' };
+  const show = options.show || {};
   function place(name, x, z, angle, size, y, tint) {
-    const meshes = types[name];
-    if (!meshes || meshes[0].count >= CAPS[name]) return;
+    const meshes = types[name], group = GROUPS[name];
+    if (!meshes || (group && show[group] === false)) return;
+    // Mode léger : trois fois moins d'objets mobiles et de décor
+    if (meshes[0].count >= (show.leger && group ? Math.ceil(CAPS[name] / 3) : CAPS[name])) return;
     dummy.position.set(x, (y || 0) + ground(x, z), z); dummy.rotation.set(0, angle, 0); Array.isArray(size) ? dummy.scale.set(...size) : dummy.scale.setScalar(size); dummy.updateMatrix();
     meshes.forEach(m => {
       m.setMatrixAt(m.count, dummy.matrix);
@@ -439,7 +444,7 @@ window.Carte3D.vie = function (map, options = {}) {
       if (types.pignon) types.pignon[0].material.color.setScalar(window.Carte3D.dark ? 0.4 : 1);
       renderer.resetState();
       renderer.render(scene, camera);
-      if (!calm && (movers.length || lights.length || strollers.length || fountains.length || chimneys.length) && !pending) pending = setTimeout(() => { pending = 0; map.triggerRepaint(); }, 33);
+      if (!calm && (movers.length || lights.length || strollers.length || fountains.length || chimneys.length) && !pending) pending = setTimeout(() => { pending = 0; map.triggerRepaint(); }, show.leger ? 66 : 33);
     }
   });
   return { refresh, register, types, movers: () => movers };

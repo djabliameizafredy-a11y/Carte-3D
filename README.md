@@ -32,7 +32,10 @@ Démo : https://carte-3d-y44i.vercel.app
 
 Méthodes : `carte.setMood(nom)`, `carte.getMood()`, `carte.nextMood()`, `carte.previewWeather('pluie')` (avec `meteo`).
 L’option `meteoTarget` place le cadre météo dans l’élément de votre choix.
+`carte.setShow(nom, vrai/faux)` règle l’affichage : `trafic`, `pietons`, `arbres`, `ambiance`, `meteo`, `leger`.
 `carte.map` donne accès à la carte MapLibre.
+
+Le trafic, les passants, les fontaines des places et les cheminées sont simulés pour l’ambiance.
 
 ## Données NASA (facultatif)
 

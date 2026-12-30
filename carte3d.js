@@ -1,6 +1,8 @@
 /* Carte3D : carte du monde en 3D à intégrer (licence MIT). Nécessite MapLibre GL JS 5. */
 window.Carte3D = { create(options = {}) {
-let night = false;
+let night = false, life = null;
+// Ce qui est affiché ; modifiable avec carte.setShow(nom, vrai ou faux)
+const show = options.show = Object.assign({ trafic: true, pietons: true, arbres: true, ambiance: true, meteo: true, leger: false }, options.show);
 const map = new maplibregl.Map({
   container: options.container || 'map',
   style: options.style || 'https://tiles.openfreemap.org/styles/liberty',
@@ -229,7 +231,7 @@ function addWaves() {
   map.addLayer({ id: 'vagues', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', filter: ['!=', ['get', 'brunnel'], 'tunnel'],
     paint: { 'fill-pattern': 'vagues' } }, (layers.slice(i + 1).find(l => l.type !== 'symbol' && l['source-layer'] !== 'water') || {}).id);
   let t = 0;
-  if (!calm) setInterval(() => { if (map.getZoom() >= 10 && !document.hidden) map.updateImage('vagues', waves(t += 0.5)); }, 200);
+  if (!calm) setInterval(() => { if (map.getZoom() >= 10 && !document.hidden && !show.leger) map.updateImage('vagues', waves(t += 0.5)); }, 200);
 }
 // Routes à l'échelle (mètres) : trottoirs, bordures, chaussée et marquages
 const ROAD_WIDTHS = ['match', ['get', 'class'], 'motorway', 15, 'trunk', 13, 'primary', 11.5, 'secondary', 10, 'tertiary', 8.5, 'minor', 7, 'service', 4, 7];
@@ -304,7 +306,7 @@ map.on('load', () => {
   map.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 15, paint: {
     'fill-extrusion-color': '#3f8a45', 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'] } });
   applyMood();
-  const life = options.life !== false && window.THREE && window.Carte3D.vie ? window.Carte3D.vie(map, options) : null;
+  life = options.life !== false && window.THREE && window.Carte3D.vie ? window.Carte3D.vie(map, options) : null;
   let timer;
   const later = () => { clearTimeout(timer); timer = setTimeout(() => { plantTrees(); if (life) life.refresh(); }, 700); };
   map.on('moveend', later);
@@ -327,6 +329,13 @@ function change(name) {
 }
 return {
   map, setMood,
+  setShow(name, on) {
+    if (!(name in show)) return;
+    show[name] = !!on;
+    if (name === 'meteo' && weather) weather.enable(!!on);
+    if (name === 'leger') map.setPixelRatio(on ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    if (life) life.refresh();
+  },
   previewWeather: kind => weather && weather.preview(kind),
   getMood: () => mood,
   nextMood() { setMood(MOODS[mood].suivant); return MOODS[mood].bouton; }
@@ -364,7 +373,7 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
     return sprite;
   }
   const puffs = [11, 47, 93].map(cloudShape);
-  let clouds = [], wind = 0, from = 270, foggy = false, preview = null;
+  let enabled = true, clouds = [], wind = 0, from = 270, foggy = false, preview = null;
   map.on('zoomend', () => { cancelAnimationFrame(frame); draw(); });
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let drops = [], snow = false, veil = 0, frame = 0, last = null, request = 0;
@@ -421,7 +430,7 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
   }
 
   async function update() {
-    if (preview) return;
+    if (preview || !enabled) return;
     if (map.getZoom() < 8) return hide();
     const c = map.getCenter().wrap();
     if (last && Date.now() - last.time < 600000 && Math.abs(c.lat - last.lat) < 0.05 && Math.abs(c.lng - last.lng) < 0.05) return;
@@ -440,7 +449,11 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
   setInterval(update, 600000);
   update();
   const SAMPLES = { nuages: 3, pluie: 63, neige: 73, orage: 95 };
-  return { preview(kind) {
+  return { enable(on) {
+    enabled = on; preview = null; hide();
+    if (on) update();
+  }, preview(kind) {
+    if (!enabled) return;
     preview = SAMPLES[kind] ? kind : null;
     request++; last = null;
     if (preview) show({ weather_code: SAMPLES[kind], cloud_cover: 90, temperature_2m: 0, wind_speed_10m: 20 });
