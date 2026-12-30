@@ -1,6 +1,9 @@
 /* La ville vivante, partout dans le monde (licence MIT). Tout est simulé à partir des rails, pistes, rues et bâtiments de la carte. */
 (function () {
 const BASE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : null;
+// Pays où l'on roule à gauche : rectangles approximatifs [ouest, sud, est, nord]
+const LEFT = [[-11, 49.9, 1.8, 61], [129, 30, 146, 46], [68, 6, 89, 30], [112, -44, 154, -10], [166, -48, 179, -34],
+  [16, -35, 41, -18], [29.6, -11, 41, 4], [98, 1, 119.5, 20], [95, -11, 141, 1]];
 window.Carte3D.vie = function (map, options = {}) {
   const T = window.THREE, scene = new T.Scene(), camera = new T.Camera();
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -10,7 +13,7 @@ window.Carte3D.vie = function (map, options = {}) {
   const dummy = new T.Object3D();
   scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
   const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 2, 1); scene.add(sun);
-  let pending = 0, origin = null, renderer, movers = [], kx = 1, base = 0;
+  let hand = 1, pending = 0, origin = null, renderer, movers = [], kx = 1, base = 0;
   // Altitude du sol sous chaque objet, par rapport au centre
   const heights = new Map();
   const elevation = p => (map.queryTerrainElevation ? map.queryTerrainElevation(p) : 0) || 0;
@@ -105,6 +108,7 @@ window.Carte3D.vie = function (map, options = {}) {
     if (zoom >= 13) {
       origin = map.getCenter(); kx = 111320 * Math.cos(origin.lat * Math.PI / 180);
       heights.clear(); base = elevation(origin);
+      hand = LEFT.some(([w, s, e, n]) => origin.lng >= w && origin.lng <= e && origin.lat >= s && origin.lat <= n) ? -1 : 1;
       const roads = query('transportation').filter(f => f.properties.brunnel !== 'tunnel');
       const of = re => roads.filter(f => re.test(f.properties.class));
       // Aéroports : avions au roulage et aux portes
@@ -202,8 +206,9 @@ window.Carte3D.vie = function (map, options = {}) {
       if (d < 0) d += L;
       const p = at(m.path, d), dx = p.dx * m.way, dz = p.dz * m.way, big = m.type === 'avion' || m.type === 'wagon';
       const s = big ? 1 : size, bob = m.type === 'personne' ? Math.abs(Math.sin(time * 7 + m.tint)) * 0.08 : 0;
-      // Décalage à droite du sens de marche
-      place(m.type, p.x - dz * m.side * s, p.z + dx * m.side * s, Math.atan2(-dz, dx), s, bob, m.tint);
+      // Décalage à droite ou à gauche du sens de marche, selon le pays
+      const side = m.side * s * (m.type === 'personne' ? 1 : hand);
+      place(m.type, p.x - dz * side, p.z + dx * side, Math.atan2(-dz, dx), s, bob, m.tint);
     });
     upload(MOVING);
   }

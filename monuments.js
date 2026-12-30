@@ -3,7 +3,9 @@
 const BASE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : null;
 const LIST = [
   // Coordonnées : nœud OpenStreetMap 1709321768
-  { name: 'Monument de l’Indépendance', lng: 1.21601, lat: 6.12996, file: 'monuments/independance-lome.glb', heading: 0 }
+  { name: 'Monument de l’Indépendance', lng: 1.21601, lat: 6.12996, file: 'monuments/independance-lome.glb', heading: 0 },
+  { name: 'Tour Eiffel', lng: 2.2945, lat: 48.8584, file: 'monuments/tour-eiffel.glb', heading: 45 },
+  { name: 'Pyramides de Gizeh', lng: 31.1342, lat: 29.9792, file: 'monuments/pyramides-gizeh.glb', heading: 0 }
 ];
 window.Carte3D.monuments = function (map) {
   const T = window.THREE, names = { type: 'FeatureCollection', features: [] };

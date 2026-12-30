@@ -54,7 +54,7 @@ const monuments = Carte3D.monuments(carte.map);
 carte.map.on('load', () => monuments.add({ name: 'Mon lieu', lng: 2.29, lat: 48.85, file: 'mon-modele.glb', heading: 0 }));
 ```
 
-Le Monument de l’Indépendance de Lomé est une version stylisée, faite d’après des descriptions (dimensions et orientation estimées). L’œuvre originale reste à ses auteurs (Georges Coustère et Paul Ahyi).
+La tour Eiffel et les pyramides de Gizeh sont des modèles simplifiés (`outils/sites_blender.py`). Le Monument de l’Indépendance de Lomé est une version stylisée, faite d’après des descriptions (dimensions et orientation estimées). L’œuvre originale reste à ses auteurs (Georges Coustère et Paul Ahyi).
 
 ## Crédits et limites
 
