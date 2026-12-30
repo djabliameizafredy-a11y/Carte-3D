@@ -186,6 +186,21 @@ function paintTexture(name) {
     else if (name === 'wood') { g.beginPath(); g.arc(x + 3, y + 3, 1.5 + rnd() * 2.5, 0, 7); g.fill(); }
     else g.fillRect(x, y, 1 + rnd() * 3, name === 'grass' ? 4 : 2);
   }
+  if (window.Carte3D.Noise) {
+    const noise = new window.Carte3D.Noise(name.length * 31);
+    noise.SetNoiseType(window.Carte3D.Noise.NoiseType.OpenSimplex2);
+    noise.SetFractalType(window.Carte3D.Noise.FractalType.FBm);
+    noise.SetFrequency(0.035);
+    const image = g.getImageData(0, 0, 128, 128), px = image.data;
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+      // Mélange de quatre copies décalées : les bords se raccordent
+      const u = x / 128, v = y / 128;
+      const n = noise.GetNoise(x, y) * (1 - u) * (1 - v) + noise.GetNoise(x - 128, y) * u * (1 - v) + noise.GetNoise(x, y - 128) * (1 - u) * v + noise.GetNoise(x - 128, y - 128) * u * v;
+      const i = (y * 128 + x) * 4, light = 1 + n * 0.3;
+      px[i] *= light; px[i + 1] *= light; px[i + 2] *= light;
+    }
+    g.putImageData(image, 0, 0);
+  }
   if (mood !== 'jour') { g.fillStyle = mood === 'coucher' ? 'rgba(90,30,40,.3)' : 'rgba(8,12,22,.72)'; g.fillRect(0, 0, 128, 128); }
   return g.getImageData(0, 0, 128, 128);
 }
@@ -326,14 +341,29 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
   const badge = make('div', (target ? 'margin-top:12px;border:1px solid #c5ced8;' : 'position:absolute;left:10px;bottom:62px;') + 'background:#fff;color:#122;padding:6px 10px;border-radius:8px;font:13px system-ui;box-shadow:0 2px 8px #0004;display:none');
   if (target) target.appendChild(badge);
   const g = sky.getContext('2d');
-  // Un nuage est dessiné une fois, puis réutilisé
-  const puff = document.createElement('canvas'); puff.width = 256; puff.height = 128;
-  const p = puff.getContext('2d');
-  [[70,75,48],[115,58,56],[165,70,50],[200,85,34],[125,85,42]].forEach(([x, y, r]) => {
-    const fill = p.createRadialGradient(x, y, 0, x, y, r);
-    fill.addColorStop(0, 'rgba(255,255,255,.9)'); fill.addColorStop(1, 'rgba(255,255,255,0)');
-    p.fillStyle = fill; p.fillRect(x - r, y - r, r * 2, r * 2);
-  });
+  // Trois formes de nuages dessinées une fois, puis réutilisées
+  function cloudShape(seed) {
+    const sprite = document.createElement('canvas'); sprite.width = 256; sprite.height = 128;
+    const p = sprite.getContext('2d'), N = window.Carte3D.Noise;
+    if (!N) {
+      const fill = p.createRadialGradient(128, 64, 0, 128, 64, 64);
+      fill.addColorStop(0, 'rgba(255,255,255,.9)'); fill.addColorStop(1, 'rgba(255,255,255,0)');
+      p.fillStyle = fill; p.fillRect(0, 0, 256, 128);
+      return sprite;
+    }
+    const noise = new N(seed);
+    noise.SetNoiseType(N.NoiseType.OpenSimplex2); noise.SetFractalType(N.FractalType.FBm); noise.SetFractalOctaves(5); noise.SetFrequency(0.018);
+    const image = p.createImageData(256, 128), px = image.data;
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) {
+      const edge = 1 - Math.hypot((x - 128) / 128, (y - 64) / 64);
+      const alpha = Math.max(0, Math.min(1, (edge + noise.GetNoise(x, y) * 0.8 - 0.2) * 2)) * Math.max(0, Math.min(1, edge * 4));
+      const i = (y * 256 + x) * 4, shade = 255 - Math.max(0, y - 64);
+      px[i] = shade; px[i + 1] = shade; px[i + 2] = 255; px[i + 3] = alpha * 235;
+    }
+    p.putImageData(image, 0, 0);
+    return sprite;
+  }
+  const puffs = [11, 47, 93].map(cloudShape);
   let clouds = [], wind = 0, from = 270, foggy = false, preview = null;
   map.on('zoomend', () => { cancelAnimationFrame(frame); draw(); });
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -347,8 +377,8 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
     g.fillStyle = 'rgba(120,130,145,' + (far || foggy ? veil : 0) + ')'; g.fillRect(0, 0, w, h);
     const b = map.getBearing() * Math.PI / 180, a = from * Math.PI / 180, u = -Math.sin(a), v = -Math.cos(a);
     const vx = u * Math.cos(b) - v * Math.sin(b), vy = -(u * Math.sin(b) + v * Math.cos(b));
-    if (far) clouds.forEach(n => {
-      const size = w * n.s;
+    if (far) clouds.forEach((n, k) => {
+      const size = w * n.s, puff = puffs[k % puffs.length];
       g.globalAlpha = 0.45; g.drawImage(puff, n.x * (w + size) - size, n.y * h, size, size / 2); g.globalAlpha = 1;
       if (!calm) {
         const step = (0.0004 + wind * 0.00004) * n.v;

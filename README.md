@@ -64,6 +64,7 @@ La tour Eiffel et les pyramides de Gizeh sont des modèles simplifiés (`outils/
 - Météo : Weather data by Open-Meteo.com (CC BY 4.0). API gratuite réservée à un usage non commercial, moins de 10 000 appels par jour.
 - three.js : licence MIT. Le trafic est simulé. La forme et la position des nuages sont illustratives.
 - Altitudes : Terrain Tiles (Mapzen, AWS Open Data). Attribution des sources : https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+- FastNoiseLite (MIT, `bruit.js`, facultatif) : sols et nuages naturels. meshoptimizer (MIT) : `objets.glb` et `voiture.glb` sont compressés, chargez `meshopt_decoder.js` (0.18.1) avant `vie.js`.
 - MapLibre GL JS : licence BSD-3-Clause.
 
 ## Licence

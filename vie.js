@@ -67,7 +67,8 @@ window.Carte3D.vie = function (map, options = {}) {
       if (!o.isMesh) return;
       const m = o.material.name, color = m === 'paint' ? new T.Color(0xffffff) : o.material.color.clone().convertLinearToSRGB();
       const material = m === 'phare' || m === 'feu' ? new T.MeshBasicMaterial({ color }) : new T.MeshPhongMaterial({ color });
-      const mesh = new T.InstancedMesh(o.geometry, material, CAPS[name]);
+      // La position de chaque pièce (roues, jantes) est intégrée à sa géométrie
+      const mesh = new T.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), material, CAPS[name]);
       mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = m === 'paint';
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       if (mesh.userData.tint) mesh.setColorAt(0, COLORS[0]);
@@ -347,6 +348,7 @@ window.Carte3D.vie = function (map, options = {}) {
   const url = name => BASE ? new URL(name, BASE).href : name;
   if (T.GLTFLoader) {
     const loader = new T.GLTFLoader(), fail = () => console.warn('Carte3D : modèles 3D indisponibles.');
+    if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
     loader.load(url('voiture.glb'), g => { register('voiture', g.scene); refresh(); }, undefined, fail);
     loader.load(url('objets.glb'), g => { g.scene.children.forEach(o => register(o.name, o)); refresh(); }, undefined, fail);
   }
