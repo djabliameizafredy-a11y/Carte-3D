@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exemple Carte-3D</title>
+<style>html,body,#map{margin:0;height:100%}</style></head>
+<body>
+<div id="map"></div>
+<script src="charger.js"></script>
+<script>
+Carte3DCharger().then(() => {
+  const carte = Carte3D.create({ container: 'map', center: [1.21601, 6.1300], zoom: 17, mood: 'jour' });
+  Carte3D.monuments(carte.map);
+  Carte3D.batiments(carte.map);
+}).catch(error => { document.getElementById('map').textContent = error.message; });
+</script>
+</body></html>
