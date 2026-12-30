@@ -3,7 +3,8 @@ window.Carte3D.nasa = function (map) {
   const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/';
   const CREDIT = 'Images : <a href="https://earthdata.nasa.gov/gibs">NASA GIBS (ESDIS)</a>';
   // Image de la veille (UTC) : celle du jour est encore incomplète
-  const date = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const dayAgo = days => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  let date = dayAgo(1);
   const VIEWS = {
     satellite: { layer: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor', time: date, level: 9, ext: 'jpg',
       paint: { 'raster-saturation': 0.2, 'raster-contrast': 0.15 } },
@@ -11,11 +12,20 @@ window.Carte3D.nasa = function (map) {
       paint: { 'raster-contrast': 0.25, 'raster-brightness-min': 0.02, 'raster-saturation': 0.1 } }
   };
 
+  const tiles = v => [GIBS + v.layer + '/default/' + v.time + '/GoogleMapsCompatible_Level' + v.level + '/{z}/{y}/{x}.' + v.ext];
+  // Change le jour de l'image satellite : 1 = hier
+  function setDay(days) {
+    date = dayAgo(Math.min(30, Math.max(1, Math.round(days) || 1)));
+    VIEWS.satellite.time = date;
+    const source = map.getSource('nasa-satellite');
+    if (source) source.setTiles(tiles(VIEWS.satellite));
+    return 'Image satellite du ' + date + ' (NASA).';
+  }
   function add(name) {
     const v = VIEWS[name], id = 'nasa-' + name;
     if (map.getSource(id)) return id;
     map.addSource(id, { type: 'raster', tileSize: 256, maxzoom: v.level, attribution: CREDIT,
-      tiles: [GIBS + v.layer + '/default/' + v.time + '/GoogleMapsCompatible_Level' + v.level + '/{z}/{y}/{x}.' + v.ext] });
+      tiles: tiles(v) });
     // Sous les noms de lieux ; s'efface en approchant pour laisser place à la 3D
     const label = map.getStyle().layers.find(l => l.type === 'symbol');
     map.addLayer({ id, type: 'raster', source: id, maxzoom: 11, paint: Object.assign({ 'raster-fade-duration': 300,
@@ -63,5 +73,5 @@ window.Carte3D.nasa = function (map) {
     map.setLayoutProperty('nasa-events', 'visibility', 'visible');
     return features.length + ' événements naturels en cours. Touchez un point.';
   }
-  return { view, events, date };
+  return { view, events, setDay, get date() { return date; } };
 };

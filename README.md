@@ -40,6 +40,7 @@ L’option `meteoTarget` place le cadre météo dans l’élément de votre choi
 // après avoir chargé nasa.js
 const nasa = Carte3D.nasa(carte.map);
 carte.map.on('load', () => nasa.view('satellite')); // ou 'lumieres', ou '' pour la carte normale
+nasa.setDay(7);                                     // image d’il y a 7 jours (1 à 30)
 nasa.events(true);                                  // incendies, tempêtes, volcans
 ```
 

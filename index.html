@@ -41,6 +41,10 @@ button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
   <select id="nasa" style="font:inherit;width:100%;padding:8px;margin-top:4px">
     <option value="">Carte normale</option><option value="satellite">Satellite et nuages réels</option><option value="lumieres">Lumières de nuit</option>
   </select>
+  <div id="daybox" hidden>
+    <label for="day" style="display:block;margin-top:10px">Jour de l’image : <span id="daytext">hier</span></label>
+    <input type="range" id="day" min="1" max="30" value="30" style="padding:0;margin-top:6px">
+  </div>
   <label style="display:block;margin-top:10px"><input type="checkbox" id="events" style="width:auto"> Incendies, tempêtes, volcans</label>
   <label for="preview" style="display:block;margin-top:12px">Météo affichée</label>
   <select id="preview" style="font:inherit;width:100%;padding:8px;margin-top:4px">

@@ -30,10 +30,16 @@ Carte3D.monuments(map);
 const fromSpace = () => { if (map.getZoom() > 6) map.flyTo({ zoom: 3, pitch: 0, bearing: 0 }); };
 $('nasa').onchange = e => {
   const name = e.target.value;
-  menu(false);
+  $('daybox').hidden = name !== 'satellite';
+  if (name !== 'satellite') menu(false);
   say(nasa.view(name));
   if (name) fromSpace();
 };
+// Curseur : à droite, hier ; à gauche, il y a 30 jours
+const daysAgo = () => 31 - Number($('day').value);
+$('day').oninput = () => { const n = daysAgo(); $('daytext').textContent = n === 1 ? 'hier' : 'il y a ' + n + ' jours'; };
+$('day').onchange = () => say(nasa.setDay(daysAgo()));
+
 $('events').onchange = async e => {
   const on = e.target.checked;
   menu(false);
