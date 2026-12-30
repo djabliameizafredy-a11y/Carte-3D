@@ -8,10 +8,10 @@ window.Carte3D.vie = function (map, options = {}) {
   const T = window.THREE, scene = new T.Scene(), camera = new T.Camera();
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const types = {}, COLORS = [0xe63946, 0xf1f1f1, 0x1d8cf8, 0xffb703, 0x2a9d8f, 0x9aa0a6, 0x8e5bd6, 0xf77f00].map(c => new T.Color(c));
-  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 320, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450, cocotier: 260, zebra: 1600, poteau: 90, tete: 90, lampe: 90 };
+  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 420, goutte: 700, fumee: 160, bassin: 8, cheminee: 10, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450, cocotier: 260, zebra: 1600, poteau: 90, tete: 90, lampe: 90 };
   const LIGHTS = [0xff3030, 0xffb000, 0x22e06a].map(c => new T.Color(c));
   const WIDTHS = { motorway: 15, trunk: 13, primary: 11.5, secondary: 10, tertiary: 8.5, minor: 7 };
-  let lights = [], junctions = [], crossers = [], previous = 0;
+  let strollers = [], fountains = [], chimneys = [], lights = [], junctions = [], crossers = [], previous = 0;
   const travelled = new Map();   // position des véhicules, conservée d'un rafraîchissement à l'autre
   // Cycle de 12 s : 2 = vert, 1 = orange, 0 = rouge ; les deux axes alternent
   const clock = (time, group) => (time + group * 6) % 12;
@@ -117,6 +117,65 @@ window.Carte3D.vie = function (map, options = {}) {
   shape('tete', new T.BoxGeometry(0.34, 1.15, 0.34).translate(0, 4.5, 0), 0x14161a);
   shape('lampe', new T.SphereGeometry(0.22, 8, 6), 0xffffff, true);
 
+  shape('bassin', new T.CylinderGeometry(2.4, 2.6, 0.5, 24).translate(0, 0.25, 0), 0x8fa9bd);
+  shape('cheminee', new T.CylinderGeometry(0.5, 0.7, 5, 10).translate(0, 2.5, 0), 0x8a5a4a);
+  shape('goutte', new T.SphereGeometry(0.11, 5, 4), 0xcfeaff);
+  shape('fumee', new T.SphereGeometry(1, 8, 6), 0xc3c7ce);
+  Object.assign(types.fumee[0].material, { transparent: true, opacity: 0.28, depthWrite: false });
+
+  // Passants libres : ils vont d'un point à un autre à l'intérieur d'une place ou d'une plage
+  function stroll(ring, count) {
+    const xs = ring.map(p => p.x), zs = ring.map(p => p.z), spots = [];
+    const x0 = Math.max(-380, Math.min(...xs)), x1 = Math.min(380, Math.max(...xs)), z0 = Math.max(-380, Math.min(...zs)), z1 = Math.min(380, Math.max(...zs));
+    for (let x = x0; x <= x1 && spots.length < 300; x += 6) for (let z = z0; z <= z1; z += 6) {
+      const h = hash(x, z), px = x + h % 4, pz = z + h % 3;
+      if (inside(px, pz, ring)) spots.push({ x: px, z: pz });
+    }
+    if (spots.length < 2) return;
+    for (let i = 0; i < count && strollers.length < 80; i++) {
+      const start = spots[(i * 37) % spots.length];
+      strollers.push({ spots, x: start.x, z: start.z, to: null, turn: i * 7 + 1, speed: 0.8 + (i % 5) * 0.15, tint: i });
+    }
+  }
+  function walkStroller(s, dt) {
+    if (!s.to) {
+      // Prochain but : un point proche (moins de 25 m)
+      for (let k = 0; k < 8 && !s.to; k++) {
+        const c = s.spots[(s.turn++ * 53 + k * 17) % s.spots.length], d = Math.hypot(c.x - s.x, c.z - s.z);
+        if (d > 2 && d < 25) s.to = c;
+      }
+      if (!s.to) return;
+    }
+    const dx = s.to.x - s.x, dz = s.to.z - s.z, d = Math.hypot(dx, dz), step = s.speed * dt;
+    s.angle = Math.atan2(-dz, dx);
+    if (d <= step) s.to = null; else { s.x += dx / d * step; s.z += dz / d * step; }
+  }
+  const centre = ring => ring.reduce((s, p) => ({ x: s.x + p.x / ring.length, z: s.z + p.z / ring.length }), { x: 0, z: 0 });
+  function ambience(roads) {
+    // Places piétonnes et plages : des passants, et une fontaine sur les places
+    roads.filter(f => f.properties.class === 'pedestrian').forEach(f => rings(f).forEach(r => {
+      const ring = r.map(local), c = centre(ring);
+      stroll(ring, 12);
+      if (fountains.length < 4 && Math.hypot(c.x, c.z) < 350 && inside(c.x, c.z, ring) && !fountains.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 30)) {
+        fountains.push(c); place('bassin', c.x, c.z, 0, 1, 0, 0);
+      }
+    }));
+    query('landcover').filter(f => f.properties.subclass === 'beach').forEach(f => rings(f).forEach(r => stroll(r.map(local), 25)));
+    // Fontaines des bassins de monuments
+    (window.Carte3D.fountains || []).forEach(p => {
+      const c = local([p.lng, p.lat]);
+      if (Math.hypot(c.x, c.z) < 400) fountains.push(c);
+    });
+    // Fumée des cheminées dans les zones industrielles
+    const zones = query('landuse').filter(f => f.properties.class === 'industrial').flatMap(rings).map(r => r.map(local));
+    if (zones.length) query('building').forEach(f => rings(f).forEach(r => {
+      const c = centre(r.map(local));
+      if (chimneys.length >= 8 || Math.hypot(c.x, c.z) > 350 || !zones.some(z => inside(c.x, c.z, z)) || chimneys.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 50)) return;
+      const y = f.properties.render_height ?? 6;
+      chimneys.push({ x: c.x, z: c.z, y });
+      place('cheminee', c.x, c.z, 0, 1, y, 0);
+    }));
+  }
   // Un carrefour : un point d'où partent au moins trois rues
   function crossings(roads) {
     const nodes = new Map();
@@ -156,7 +215,7 @@ window.Carte3D.vie = function (map, options = {}) {
       });
     });
   }
-  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne', 'lampe'], STILL = ['arbre', 'palmier', 'cocotier', 'lampadaire', 'toit', 'pignon', 'zebra', 'poteau', 'tete'];
+  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne', 'lampe', 'goutte', 'fumee'], STILL = ['bassin', 'cheminee', 'arbre', 'palmier', 'cocotier', 'lampadaire', 'toit', 'pignon', 'zebra', 'poteau', 'tete'];
   let still = [];   // personnes et avions à l'arrêt
 
   const local = ([lng, lat]) => ({ x: (lng - origin.lng) * kx, z: (origin.lat - lat) * 111320 });
@@ -197,7 +256,7 @@ window.Carte3D.vie = function (map, options = {}) {
   }
 
   function refresh() {
-    movers = []; still = []; lights = []; junctions = []; crossers = [];
+    movers = []; still = []; lights = []; strollers = []; fountains = []; chimneys = []; junctions = []; crossers = [];
     if (travelled.size > 600) travelled.clear(); clear(MOVING.concat(STILL));
     const zoom = map.getZoom();
     if (zoom >= 13) {
@@ -246,6 +305,7 @@ window.Carte3D.vie = function (map, options = {}) {
           for (let d = 10; d < path.length; d += 38) { const p = at(path, d); place('lampadaire', p.x - p.dz * 6, p.z + p.dx * 6, Math.atan2(-p.dx, -p.dz), 1, 0, 0); }
         });
         crossings(roads);
+        ambience(roads);
         // Cocotiers sur les plages tropicales
         if (options.trees !== false && Math.abs(origin.lat) < 28) {
           const seen = new Set();
@@ -326,6 +386,22 @@ window.Carte3D.vie = function (map, options = {}) {
           progress > 0 && progress < 1 ? Math.abs(Math.sin(time * 7 + k)) * 0.08 : 0, i * 3 + k);
       }
     });
+    if (zoom >= 15.5) strollers.forEach(s => {
+      walkStroller(s, dt);
+      place('personne', s.x, s.z, s.angle || 0, size, s.to && dt ? Math.abs(Math.sin(time * 6 + s.tint)) * 0.08 : 0, s.tint);
+    });
+    fountains.forEach(f => {
+      for (let i = 0; i < 90; i++) {
+        const phase = (time * 0.8 + i / 90) % 1, a = i * 2.4, r = phase * (1 + (i % 3) * 0.4);
+        place('goutte', f.x + Math.cos(a) * r, f.z + Math.sin(a) * r, 0, 1, 0.5 + 12 * phase * (1 - phase), 0);
+      }
+    });
+    chimneys.forEach(c => {
+      for (let i = 0; i < 14; i++) {
+        const phase = (time * 0.09 + i / 14) % 1;
+        place('fumee', c.x + phase * 7 + Math.sin(i * 3) * phase, c.z + phase * 3, 0, 0.5 + phase * 2.4, c.y + 5 + phase * 16, 0);
+      }
+    });
     still.forEach(s => { if (s[0] === 'avion' || zoom >= 15.5) place(...s); });
     movers.forEach(m => {
       if (zoom < 15 && m.type !== 'avion' && m.type !== 'wagon') return;
@@ -363,7 +439,7 @@ window.Carte3D.vie = function (map, options = {}) {
       if (types.pignon) types.pignon[0].material.color.setScalar(window.Carte3D.dark ? 0.4 : 1);
       renderer.resetState();
       renderer.render(scene, camera);
-      if (!calm && (movers.length || lights.length) && !pending) pending = setTimeout(() => { pending = 0; map.triggerRepaint(); }, 33);
+      if (!calm && (movers.length || lights.length || strollers.length || fountains.length || chimneys.length) && !pending) pending = setTimeout(() => { pending = 0; map.triggerRepaint(); }, 33);
     }
   });
   return { refresh, register, types, movers: () => movers };

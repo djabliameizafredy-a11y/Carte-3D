@@ -3,7 +3,7 @@
 const BASE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : null;
 const LIST = [
   // Coordonnées : nœud OpenStreetMap 1709321768
-  { name: 'Monument de l’Indépendance', lng: 1.21601, lat: 6.12996, file: 'monuments/independance-lome.glb', heading: 0 },
+  { name: 'Monument de l’Indépendance', lng: 1.21601, lat: 6.12996, file: 'monuments/independance-lome.glb', heading: 0, fountains: [[-5.2, 11], [5.2, 11]] },
   { name: 'Tour Eiffel', lng: 2.2945, lat: 48.8584, file: 'monuments/tour-eiffel.glb', heading: 45 },
   { name: 'Pyramides de Gizeh', lng: 31.1342, lat: 29.9792, file: 'monuments/pyramides-gizeh.glb', heading: 0 }
 ];
@@ -45,6 +45,9 @@ window.Carte3D.monuments = function (map) {
       }
     });
     label(def);
+    // Jets d'eau : positions en mètres par rapport au monument (est, sud)
+    (def.fountains || []).forEach(([x, z]) => (window.Carte3D.fountains = window.Carte3D.fountains || []).push(
+      { lng: def.lng + x / (111320 * Math.cos(def.lat * Math.PI / 180)), lat: def.lat - z / 111320 }));
   }
   const start = () => { if (T && T.GLTFLoader) LIST.forEach(add); };
   if (map.getLayer('walls-a')) start(); else map.once('load', start);
