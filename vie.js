@@ -11,7 +11,40 @@ window.Carte3D.vie = function (map, options = {}) {
   const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 320, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450, cocotier: 260, zebra: 1600, poteau: 90, tete: 90, lampe: 90 };
   const LIGHTS = [0xff3030, 0xffb000, 0x22e06a].map(c => new T.Color(c));
   const WIDTHS = { motorway: 15, trunk: 13, primary: 11.5, secondary: 10, tertiary: 8.5, minor: 7 };
-  let lights = [];
+  let lights = [], junctions = [], crossers = [], previous = 0;
+  const travelled = new Map();   // position des véhicules, conservée d'un rafraîchissement à l'autre
+  // Cycle de 12 s : 2 = vert, 1 = orange, 0 = rouge ; les deux axes alternent
+  const clock = (time, group) => (time + group * 6) % 12;
+  const signal = (time, group) => { const t = clock(time, group); return t < 5 ? 2 : t < 6 ? 1 : 0; };
+  // Distances, le long d'une rue, où un véhicule doit s'arrêter
+  function stopLines(m) {
+    const out = [];
+    junctions.forEach(n => m.path.steps.some(s => {
+      const t = Math.max(0, Math.min(s.l, (n.x - s.a.x) * s.dx + (n.z - s.a.z) * s.dz));
+      if (Math.hypot(n.x - s.a.x - s.dx * t, n.z - s.a.z - s.dz * t) > 5) return false;
+      out.push({ d: s.start + t - m.way * n.stop, group: Math.abs(s.dx) > Math.abs(s.dz) ? 0 : 1 });
+      return true;
+    }));
+    return out;
+  }
+  // Avance un véhicule : arrêt au rouge et derrière le véhicule précédent
+  function drive(m, time, dt) {
+    const L = m.path.length, key = m.type + ':' + m.path.seed + ':' + m.tint;
+    let d = travelled.has(key) ? travelled.get(key) : ((m.path.seed % 997) + m.tint * 13) % L;
+    let step = m.speed * dt;
+    (m.stops || (m.stops = stopLines(m))).forEach(s => {
+      const ahead = (s.d - d) * m.way;
+      if (ahead > -0.5 && ahead < step + 1.5 && signal(time, s.group) !== 2) step = Math.min(step, Math.max(0, ahead));
+    });
+    movers.forEach(o => {
+      if (o === m || o.path !== m.path || o.way !== m.way || o.d === undefined) return;
+      const gap = (o.d - d) * m.way;
+      if (gap > 0 && gap < 7) step = 0;
+    });
+    d = (d + m.way * step + L) % L;
+    travelled.set(key, d); m.d = d;
+    return d;
+  }
   const ROOFS = [0xb5523b, 0x8f3f2f, 0x9aa3ab, 0x4f6d8c, 0x9c6b43, 0x6e7378].map(c => new T.Color(c));
   const dummy = new T.Object3D();
   scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
@@ -113,6 +146,8 @@ window.Carte3D.vie = function (map, options = {}) {
         const x = n.x + arm.dx * d, z = n.z + arm.dz * d;
         for (let k = -arm.width / 2 + 0.7; k <= arm.width / 2 - 0.5; k += 1.1) place('zebra', x - arm.dz * k, z + arm.dx * k, angle, 1, -0.15, 0);
         if (!signals) return;
+        if (!junctions.includes(n)) { n.stop = widest / 2 + 5; junctions.push(n); }
+        crossers.push({ x, z, nx: -arm.dz, nz: arm.dx, half: arm.width / 2 + 1, group: Math.abs(arm.dx) > Math.abs(arm.dz) ? 0 : 1 });
         // Feu à droite (ou à gauche) du conducteur qui arrive
         const side = (arm.width / 2 + 1.2) * hand, px = x + arm.dz * side + arm.dx * 2, pz = z - arm.dx * side + arm.dz * 2;
         place('poteau', px, pz, angle, 1, 0, 0); place('tete', px, pz, angle, 1, 0, 0);
@@ -161,7 +196,8 @@ window.Carte3D.vie = function (map, options = {}) {
   }
 
   function refresh() {
-    movers = []; still = []; lights = []; clear(MOVING.concat(STILL));
+    movers = []; still = []; lights = []; junctions = []; crossers = [];
+    if (travelled.size > 600) travelled.clear(); clear(MOVING.concat(STILL));
     const zoom = map.getZoom();
     if (zoom >= 13) {
       origin = map.getCenter(); kx = 111320 * Math.cos(origin.lat * Math.PI / 180);
@@ -273,17 +309,32 @@ window.Carte3D.vie = function (map, options = {}) {
   function animate(time) {
     clear(MOVING);
     const zoom = map.getZoom(), size = Math.min(1.6, Math.max(1, Math.pow(2, 17.5 - zoom)));
+    const dt = Math.max(0, Math.min(0.2, time - previous));
+    previous = time;
     lights.forEach(l => {
-      // Cycle de 12 s : vert, orange puis rouge, en alternance entre les deux axes
-      const t = (time + l.group * 6) % 12, state = t < 5 ? 2 : t < 6 ? 1 : 0;
+      const state = signal(time, l.group);
       place('lampe', l.x, l.z, 0, 1, 4.87 - state * 0.37, state);
+    });
+    // Les piétons traversent quand les véhicules de cette branche sont au rouge, sinon ils attendent
+    if (zoom >= 15.5) crossers.forEach((c, i) => {
+      const t = clock(time, c.group);
+      for (let k = 0; k < 3; k++) {
+        const progress = Math.max(0, Math.min(1, (t - 6.2 - k * 0.3) / 4.8));
+        const way = (i + k) % 2 ? 1 : -1, across = way * (progress * 2 - 1) * c.half, along = (k - 1) * 0.9;
+        place('personne', c.x + c.nx * across + c.nz * along, c.z + c.nz * across - c.nx * along, Math.atan2(-c.nz * way, c.nx * way), size,
+          progress > 0 && progress < 1 ? Math.abs(Math.sin(time * 7 + k)) * 0.08 : 0, i * 3 + k);
+      }
     });
     still.forEach(s => { if (s[0] === 'avion' || zoom >= 15.5) place(...s); });
     movers.forEach(m => {
       if (zoom < 15 && m.type !== 'avion' && m.type !== 'wagon') return;
       const L = m.path.length;
-      let d = (m.path.seed % 997 + m.way * m.speed * time - (m.lag || 0) * m.way) % L;
-      if (d < 0) d += L;
+      let d;
+      if (/^(voiture|moto|bus)$/.test(m.type)) d = drive(m, time, dt);
+      else {
+        d = (m.path.seed % 997 + m.way * m.speed * time - (m.lag || 0) * m.way) % L;
+        if (d < 0) d += L;
+      }
       const p = at(m.path, d), dx = p.dx * m.way, dz = p.dz * m.way, big = m.type === 'avion' || m.type === 'wagon';
       const s = big ? 1 : size, bob = m.type === 'personne' ? Math.abs(Math.sin(time * 7 + m.tint)) * 0.08 : 0;
       // Décalage à droite ou à gauche du sens de marche, selon le pays
