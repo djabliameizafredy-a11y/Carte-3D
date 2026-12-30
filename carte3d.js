@@ -82,6 +82,7 @@ function applyMood() {
   setTimeout(() => { shadeRelief(); shadeRoads(); }, 0);
   const m = MOODS[mood];
   night = mood === 'nuit';
+  window.Carte3D.dark = night || mood === 'tableau';
   map.getStyle().layers.forEach(l => {
     const src = l['source-layer'];
     if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', m.sol);

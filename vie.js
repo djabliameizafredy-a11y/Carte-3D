@@ -34,6 +34,7 @@ window.Carte3D.vie = function (map, options = {}) {
       const mesh = new T.InstancedMesh(o.geometry, material, CAPS[name]);
       mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = m === 'paint';
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      if (mesh.userData.tint) mesh.setColorAt(0, COLORS[0]);
       scene.add(mesh); meshes.push(mesh);
     });
     types[name] = meshes;
@@ -57,9 +58,11 @@ window.Carte3D.vie = function (map, options = {}) {
     const a = [-0.5,0,-0.5], b = [0.5,0,-0.5], c = [0.5,0,0.5], d = [-0.5,0,0.5], e = [-0.5,1,0], f = [0.5,1,0];
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute([a,e,f, a,f,b, d,c,f, d,f,e, a,d,e, b,f,c].flat(), 3));
-    g.computeVertexNormals();
-    const mesh = new T.InstancedMesh(g, new T.MeshPhongMaterial({ color: 0xffffff, side: T.DoubleSide }), CAPS.pignon);
+    const shades = [1, 1, 0.78, 0.78, 0.62, 0.62];
+    g.setAttribute('color', new T.Float32BufferAttribute(shades.flatMap(k => [k, k, k, k, k, k, k, k, k]), 3));
+    const mesh = new T.InstancedMesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), CAPS.pignon);
     mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = true;
+    mesh.setColorAt(0, ROOFS[0]);
     scene.add(mesh); types.pignon = [mesh];
   })();
   const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne'], STILL = ['arbre', 'palmier', 'lampadaire', 'toit', 'pignon'];
@@ -120,7 +123,12 @@ window.Carte3D.vie = function (map, options = {}) {
         if (gates.size < 10 && !gates.has(key) && Math.hypot(p.x, p.z) < 2500) { gates.add(key); still.push(['avion', p.x, p.z, hash(p.x, p.z) % 6, 1, 0, gates.size]); }
       }));
       // Trains : des rames de 5 wagons sur les voies ferrées
-      paths(of(/^rail$/), 1200, 130).slice(0, 8).forEach(path => {
+      const trains = [];
+      paths(of(/^rail$/), 1200, 130).forEach(path => {
+        const start = path.steps[0].a;
+        if (trains.length < 3 && trains.every(t => Math.hypot(t.x - start.x, t.z - start.z) > 180)) trains.push(Object.assign({ path }, start));
+      });
+      trains.forEach(({ path }) => {
         for (let k = 0; k < 5; k++) movers.push({ type: 'wagon', path, speed: 12, side: 0, way: 1, tint: k, lag: k * 21 });
       });
       if (zoom >= 15) {
@@ -227,6 +235,7 @@ window.Carte3D.vie = function (map, options = {}) {
       animate(calm ? 0 : performance.now() / 1000);
       camera.projectionMatrix = new T.Matrix4().fromArray(args.defaultProjectionData.mainMatrix)
         .multiply(new T.Matrix4().fromArray(map.transform.getMatrixForModel(origin, base + 0.3)));
+      if (types.pignon) types.pignon[0].material.color.setScalar(window.Carte3D.dark ? 0.4 : 1);
       renderer.resetState();
       renderer.render(scene, camera);
       if (!calm && movers.length && !pending) pending = setTimeout(() => { pending = 0; map.triggerRepaint(); }, 33);

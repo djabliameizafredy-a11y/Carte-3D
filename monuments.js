@@ -25,7 +25,7 @@ window.Carte3D.monuments = function (map) {
     const url = BASE ? new URL(def.file, BASE).href : def.file;
     new T.GLTFLoader().load(url, gltf => {
       gltf.scene.traverse(o => {
-        if (o.isMesh) o.material = new T.MeshPhongMaterial({ color: o.material.color.clone().convertLinearToSRGB(), side: T.DoubleSide });
+        if (o.isMesh) o.material = new T.MeshPhongMaterial({ color: o.material.color.clone().convertLinearToSRGB() });
       });
       gltf.scene.rotation.y = -(def.heading || 0) * Math.PI / 180;
       scene.add(gltf.scene);
