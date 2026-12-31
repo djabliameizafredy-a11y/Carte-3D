@@ -8,7 +8,7 @@ window.Carte3D.vie = function (map, options = {}) {
   const T = window.THREE, scene = new T.Scene(), camera = new T.Camera();
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const types = {}, COLORS = [0xe63946, 0xf1f1f1, 0x1d8cf8, 0xffb703, 0x2a9d8f, 0x9aa0a6, 0x8e5bd6, 0xf77f00].map(c => new T.Color(c));
-  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 420, goutte: 700, fumee: 160, bassin: 8, cheminee: 10, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450, cocotier: 260, zebra: 1600, poteau: 90, tete: 90, lampe: 90 };
+  const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 420, femme: 420, goutte: 700, fumee: 160, bassin: 8, cheminee: 10, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450, cocotier: 260, zebra: 1600, poteau: 90, tete: 90, lampe: 90 };
   const LIGHTS = [0xff3030, 0xffb000, 0x22e06a].map(c => new T.Color(c));
   const WIDTHS = { motorway: 14, trunk: 11, primary: 9.5, secondary: 8.5, tertiary: 7, minor: 5 };
   let strollers = [], fountains = [], chimneys = [], lights = [], junctions = [], crossers = [], previous = 0;
@@ -77,10 +77,15 @@ window.Carte3D.vie = function (map, options = {}) {
     });
     types[name] = meshes;
   }
-  const GROUPS = { voiture: 'trafic', moto: 'trafic', bus: 'trafic', wagon: 'trafic', avion: 'trafic', personne: 'pietons',
+  const GROUPS = { voiture: 'trafic', moto: 'trafic', bus: 'trafic', wagon: 'trafic', avion: 'trafic', personne: 'pietons', femme: 'pietons',
     arbre: 'arbres', palmier: 'arbres', cocotier: 'arbres', goutte: 'ambiance', fumee: 'ambiance', bassin: 'ambiance', cheminee: 'ambiance' };
   const show = options.show || {};
   function place(name, x, z, angle, size, y, tint) {
+    // Des passants variés : femmes, hommes et quelques enfants
+    if (name === 'personne') {
+      if (tint % 5 < 2 && types.femme) name = 'femme';
+      if (tint % 7 === 3) size *= 0.7;
+    }
     const meshes = types[name], group = GROUPS[name];
     if (!meshes || (group && show[group] === false)) return;
     // Mode léger : trois fois moins d'objets mobiles et de décor
@@ -221,7 +226,7 @@ window.Carte3D.vie = function (map, options = {}) {
       });
     });
   }
-  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne', 'lampe', 'goutte', 'fumee'], STILL = ['bassin', 'cheminee', 'arbre', 'palmier', 'cocotier', 'lampadaire', 'toit', 'pignon', 'zebra', 'poteau', 'tete'];
+  const MOVING = ['voiture', 'moto', 'bus', 'wagon', 'avion', 'personne', 'femme', 'lampe', 'goutte', 'fumee'], STILL = ['bassin', 'cheminee', 'arbre', 'palmier', 'cocotier', 'lampadaire', 'toit', 'pignon', 'zebra', 'poteau', 'tete'];
   let still = [];   // personnes et avions à l'arrêt
 
   const local = ([lng, lat]) => ({ x: (lng - origin.lng) * kx, z: (origin.lat - lat) * 111320 });
