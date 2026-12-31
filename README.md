@@ -51,6 +51,7 @@ nasa.view('satellite');   // 'lumieres', ou '' ; après l’évènement 'load'
 nasa.setDay(7);           // image d’il y a 7 jours (1 à 30)
 nasa.events(true);        // incendies, tempêtes, volcans
 
+Carte3D.lieux(carte.map);   // commerces et services à toucher
 const monuments = Carte3D.monuments(carte.map);
 carte.map.on('load', () => monuments.add({ name: 'Mon lieu', lng: 2.29, lat: 48.85, file: 'mon-modele.glb' }));
 ```

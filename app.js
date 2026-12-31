@@ -32,6 +32,8 @@ $('panel').addEventListener('click', e => { if (e.target.closest('button') && !e
 const nasa = Carte3D.nasa(map);
 Carte3D.monuments(map);
 const buildings = Carte3D.batiments(map);
+const places = Carte3D.lieux(map);
+$('pois').onchange = e => places.set(e.target.checked);
 $('footprints').onchange = e => buildings.set(e.target.checked);
 // Les données NASA se regardent de loin
 const fromSpace = () => { if (map.getZoom() > 6) map.flyTo({ zoom: 3, pitch: 0, bearing: 0 }); };

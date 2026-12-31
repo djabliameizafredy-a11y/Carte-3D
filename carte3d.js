@@ -50,17 +50,23 @@ const classes = [
   { id: 'e', min: 60, max: 9999, day: '#c58ad6', night: '#5c3d6e' }
 ];
 
+// Couleur réelle, assombrie d'une part donnée
+const realColor = shade => ['interpolate', ['linear'], ['literal', shade], 0, ['to-color', ['get', 'colour'], '#c9b9a6'], 1, ['to-color', '#0d1017']];
 map.on('style.load', () => {
   map.setProjection({ type: 'globe' });
   const original = map.getStyle().layers.find(l => l.type === 'fill-extrusion');
   if (!original) return console.warn('Carte3D : calque des bâtiments introuvable.');
   map.setLayoutProperty(original.id, 'visibility', 'none');
+  const painted = { type: 'fill-extrusion', source: original.source, 'source-layer': original['source-layer'], minzoom: 14,
+    filter: ['all', ['has', 'colour'], ['!=', ['get', 'hide_3d'], true]] };
+  map.addLayer({ ...painted, id: 'peint-murs', paint: { 'fill-extrusion-color': realColor(0), 'fill-extrusion-height': height, 'fill-extrusion-base': base } });
+  map.addLayer({ ...painted, id: 'peint-toits', paint: { 'fill-extrusion-color': realColor(0.3), 'fill-extrusion-height': ['+', height, 0.6], 'fill-extrusion-base': height } });
   classes.forEach(c => {
     map.addImage('facade-' + c.id, facade(c.day, c.min >= 25));
     const common = {
       type: 'fill-extrusion', source: original.source,
       'source-layer': original['source-layer'], minzoom: 14,
-      filter: ['all', ['>=', height, c.min], ['<', height, c.max], ['!=', ['get', 'hide_3d'], true]]
+      filter: ['all', ['>=', height, c.min], ['<', height, c.max], ['!=', ['get', 'hide_3d'], true], ['!', ['has', 'colour']]]
     };
     map.addLayer({ ...common, id: 'walls-' + c.id, paint: {
       'fill-extrusion-pattern': 'facade-' + c.id,
@@ -104,6 +110,11 @@ function applyMood() {
     map.updateImage('facade-' + c.id, facade(color, c.min >= 25));
     map.setPaintProperty('roof-' + c.id, 'fill-extrusion-color', color);
   });
+  if (map.getLayer('peint-murs')) {
+    const shade = mood === 'nuit' || mood === 'tableau' ? 0.65 : 0;
+    map.setPaintProperty('peint-murs', 'fill-extrusion-color', realColor(shade));
+    map.setPaintProperty('peint-toits', 'fill-extrusion-color', realColor(Math.min(0.9, shade + 0.3)));
+  }
   map.setSky({ 'sky-color': m.ciel, 'horizon-color': m.horizon, 'fog-color': m.horizon, 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.7 });
   map.setLight({ anchor: 'map', color: m.lumiere, intensity: night ? 0.2 : 0.45, position: [1.3, mood === 'coucher' ? 270 : 200, mood === 'coucher' ? 75 : 45] });
   if (map.getLayer('trees')) map.setPaintProperty('trees', 'fill-extrusion-color', ['match', ['get', 'part'], 'trunk', '#6b4a32', m.feuille]);
