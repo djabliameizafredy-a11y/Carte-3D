@@ -10,7 +10,7 @@ window.Carte3D.vie = function (map, options = {}) {
   const types = {}, COLORS = [0xe63946, 0xf1f1f1, 0x1d8cf8, 0xffb703, 0x2a9d8f, 0x9aa0a6, 0x8e5bd6, 0xf77f00].map(c => new T.Color(c));
   const CAPS = { voiture: 40, moto: 40, bus: 12, wagon: 60, avion: 16, personne: 420, goutte: 700, fumee: 160, bassin: 8, cheminee: 10, arbre: 350, palmier: 200, lampadaire: 120, toit: 300, pignon: 450, cocotier: 260, zebra: 1600, poteau: 90, tete: 90, lampe: 90 };
   const LIGHTS = [0xff3030, 0xffb000, 0x22e06a].map(c => new T.Color(c));
-  const WIDTHS = { motorway: 15, trunk: 13, primary: 11.5, secondary: 10, tertiary: 8.5, minor: 7 };
+  const WIDTHS = { motorway: 14, trunk: 11, primary: 9.5, secondary: 8.5, tertiary: 7, minor: 5 };
   let strollers = [], fountains = [], chimneys = [], lights = [], junctions = [], crossers = [], previous = 0;
   const travelled = new Map();   // position des véhicules, conservée d'un rafraîchissement à l'autre
   // Cycle de 12 s : 2 = vert, 1 = orange, 0 = rouge ; les deux axes alternent
@@ -47,6 +47,7 @@ window.Carte3D.vie = function (map, options = {}) {
   }
   const ROOFS = [0xb5523b, 0x8f3f2f, 0x9aa3ab, 0x4f6d8c, 0x9c6b43, 0x6e7378].map(c => new T.Color(c));
   const dummy = new T.Object3D();
+  const colored = (mesh, cap) => { mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); };
   scene.add(new T.HemisphereLight(0xffffff, 0x333344, 0.9));
   const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 2, 1); scene.add(sun);
   let hand = 1, pending = 0, origin = null, renderer, movers = [], kx = 1, base = 0;
@@ -71,7 +72,7 @@ window.Carte3D.vie = function (map, options = {}) {
       const mesh = new T.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), material, CAPS[name]);
       mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = m === 'paint';
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      if (mesh.userData.tint) mesh.setColorAt(0, COLORS[0]);
+      if (mesh.userData.tint) colored(mesh, CAPS[name]);
       scene.add(mesh); meshes.push(mesh);
     });
     types[name] = meshes;
@@ -107,14 +108,14 @@ window.Carte3D.vie = function (map, options = {}) {
     g.setAttribute('color', new T.Float32BufferAttribute(shades.flatMap(k => [k, k, k, k, k, k, k, k, k]), 3));
     const mesh = new T.InstancedMesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), CAPS.pignon);
     mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = true;
-    mesh.setColorAt(0, ROOFS[0]);
+    colored(mesh, CAPS.pignon);
     scene.add(mesh); types.pignon = [mesh];
   })();
   // Marquages et feux : formes simples créées ici
   function shape(name, geometry, color, tint) {
     const mesh = new T.InstancedMesh(geometry, new T.MeshBasicMaterial({ color }), CAPS[name]);
     mesh.count = 0; mesh.frustumCulled = false; mesh.userData.tint = !!tint;
-    if (tint) mesh.setColorAt(0, LIGHTS[0]);
+    if (tint) colored(mesh, CAPS[name]);
     scene.add(mesh); types[name] = [mesh];
   }
   shape('zebra', new T.BoxGeometry(3, 0.04, 0.5), 0xd9dde3);
@@ -204,7 +205,7 @@ window.Carte3D.vie = function (map, options = {}) {
     [...nodes.values()].filter(n => n.arms.length >= 3).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).forEach(n => {
       if (done.length >= 25 || done.some(o => Math.hypot(o.x - n.x, o.z - n.z) < 35)) return;
       done.push(n);
-      const widest = Math.max(...n.arms.map(a => a.width)), signals = widest >= 8.5;
+      const widest = Math.max(...n.arms.map(a => a.width)), signals = widest >= 7;
       n.arms.forEach(arm => {
         const d = widest / 2 + 3, angle = Math.atan2(-arm.dz, arm.dx);
         if (arm.length < d + 2) return;
@@ -228,7 +229,19 @@ window.Carte3D.vie = function (map, options = {}) {
   const lines = f => f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [];
   const rings = f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.map(p => p[0]) : [];
   const points = f => f.geometry.type === 'Point' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPoint' ? f.geometry.coordinates : [];
-  const hash = (x, z) => Math.abs(Math.round(x * 7.3 + z * 13.7));
+  const hash = (x, z) => Math.floor(Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453));
+  let asphalt = [];   // morceaux de chaussée autour du centre
+  const onRoad = (x, z, margin) => asphalt.some(s => {
+    const t = Math.max(0, Math.min(s.l, (x - s.a.x) * s.dx + (z - s.a.z) * s.dz));
+    return Math.hypot(x - s.a.x - s.dx * t, z - s.a.z - s.dz * t) < s.half + margin;
+  });
+  function mapRoads(roads) {
+    asphalt = [];
+    roads.forEach(f => {
+      const width = WIDTHS[f.properties.class];
+      if (width) paths([f], 600, 1).forEach(p => p.steps.forEach(s => asphalt.push({ ...s, half: width / 2 })));
+    });
+  }
 
   function paths(features, radius, minLength) {
     const out = [], seen = new Set();
@@ -270,6 +283,7 @@ window.Carte3D.vie = function (map, options = {}) {
       hand = LEFT.some(([w, s, e, n]) => origin.lng >= w && origin.lng <= e && origin.lat >= s && origin.lat <= n) ? -1 : 1;
       const roads = query('transportation').filter(f => f.properties.brunnel !== 'tunnel');
       const of = re => roads.filter(f => re.test(f.properties.class));
+      mapRoads(roads);
       // Aéroports : avions au roulage et aux portes
       const aero = query('aeroway');
       add(paths(aero.filter(f => /runway|taxiway/.test(f.properties.class)), 2500, 120), 'avion', 6, 9, 0);
@@ -289,9 +303,9 @@ window.Carte3D.vie = function (map, options = {}) {
       });
       if (zoom >= 15) {
         const big = paths(of(/^(motorway|trunk|primary|secondary)$/), 500, 60), small = paths(of(/^(tertiary|minor)$/), 450, 40);
-        add(big, 'bus', 8, 7, 3);
-        add(big.slice(8).concat(small), 'voiture', 30, 9, 2.6);
-        add(small.slice().reverse(), 'moto', 30, 8, 1.6);
+        add(big, 'bus', 8, 7, 2.2);
+        add(big.slice(8).concat(small), 'voiture', 30, 9, 1.4);
+        add(small.slice().reverse(), 'moto', 30, 8, 0.9);
         // Piétons : trottoirs et chemins, puis regroupements
         const walk = paths(of(/^(path|pedestrian)$/), 400, 15);
         walk.concat(small).slice(0, 80).forEach((path, i) => {
@@ -303,7 +317,8 @@ window.Carte3D.vie = function (map, options = {}) {
         spots.slice(0, 20).forEach(p => {
           for (let k = 0; k < 7; k++) {
             const h = hash(p.x + k * 31, p.z - k * 17), a = h % 628 / 100, r = 1 + h % 50 / 10;
-            still.push(['personne', p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, h % 7, 1.15, 0, h]);
+            const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+            if (!onRoad(x, z, 0.5)) still.push(['personne', x, z, h % 628 / 100, 1.15, 0, h]);
           }
         });
         big.slice(0, 20).forEach(path => {
@@ -318,7 +333,7 @@ window.Carte3D.vie = function (map, options = {}) {
             const ring = r.map(local);
             for (let x = -420; x <= 420; x += 11) for (let z = -420; z <= 420; z += 11) {
               const h = hash(x, z), ox = x + h % 7 - 3, oz = z + h % 5 - 2, key = x + ':' + z;
-              if (h % 3 && !seen.has(key) && inside(ox, oz, ring)) { seen.add(key); place('cocotier', ox, oz, h % 6, 0.8 + h % 4 / 10, 0, 0); }
+              if (h % 3 && !seen.has(key) && inside(ox, oz, ring) && !onRoad(ox, oz, 1)) { seen.add(key); place('cocotier', ox, oz, h % 6, 0.8 + h % 4 / 10, 0, 0); }
             }
           }));
         }
@@ -327,7 +342,7 @@ window.Carte3D.vie = function (map, options = {}) {
           const tree = Math.abs(origin.lat) < 26 ? 'palmier' : 'arbre', used = new Set();
           const plant = (x, z) => {
             const key = Math.round(x / 10) + ':' + Math.round(z / 10);
-            if (used.has(key) || Math.hypot(x, z) > 420) return;
+            if (used.has(key) || Math.hypot(x, z) > 420 || onRoad(x, z, 1.5)) return;
             used.add(key); const h = hash(x, z);
             place(h % 4 ? tree : 'arbre', x, z, h % 6, 0.8 + h % 5 / 10, 0, 0);
           };

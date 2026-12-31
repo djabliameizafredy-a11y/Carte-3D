@@ -234,7 +234,7 @@ function addWaves() {
   if (!calm) setInterval(() => { if (map.getZoom() >= 10 && !document.hidden && !show.leger) map.updateImage('vagues', waves(t += 0.5)); }, 200);
 }
 // Routes à l'échelle (mètres) : trottoirs, bordures, chaussée et marquages
-const ROAD_WIDTHS = ['match', ['get', 'class'], 'motorway', 15, 'trunk', 13, 'primary', 11.5, 'secondary', 10, 'tertiary', 8.5, 'minor', 7, 'service', 4, 7];
+const ROAD_WIDTHS = ['match', ['get', 'class'], 'motorway', 14, 'trunk', 11, 'primary', 9.5, 'secondary', 8.5, 'tertiary', 7, 'minor', 5, 'service', 3, 5];
 function metres(extra, factor = 1) {
   const at = zoom => ['*', ['+', ['*', ROAD_WIDTHS, factor], extra], Math.pow(2, zoom) / 78271];
   return ['interpolate', ['exponential', 2], ['zoom'], 15, at(15), 21, at(21)];
@@ -250,8 +250,8 @@ function addRoads() {
   const main = ['all', filter, ['match', ['get', 'class'], ['service'], false, true]];
   const add = (id, paint, cap, only) => map.addLayer({ id, type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', minzoom: 15,
     filter: only || filter, layout: { 'line-cap': cap || 'round', 'line-join': 'round' }, paint }, before);
-  add('rue-trottoir', { 'line-width': metres(5) });
-  add('rue-bordure', { 'line-width': metres(0.7) });
+  add('rue-trottoir', { 'line-width': metres(2.6) });
+  add('rue-bordure', { 'line-width': metres(0.5) });
   add('rue-chaussee', { 'line-width': metres(0) });
   add('rue-rives', { 'line-gap-width': metres(-1.2), 'line-width': metres(0.15, 0) }, 'butt', main);
   add('rue-axe', { 'line-width': metres(0.2, 0), 'line-dasharray': [14, 14] }, 'butt', main);
