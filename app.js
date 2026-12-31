@@ -3,7 +3,12 @@ const say = t => $('msg').textContent = t;
 let here = [1.2123, 6.1319];   // Lomé par défaut
 let request = 0;
 
-const carte = Carte3D.create({ container: 'map', center: here, meteo: true, mood: 'tableau', meteoTarget: $('panel'),
+// Un lien partagé contient la vue : #vue=longitude,latitude,zoom,inclinaison,rotation
+const shared = (location.hash.match(/^#vue=(.+)$/) || [])[1];
+const view = shared ? shared.split(',').map(Number) : [];
+const valid = view.length === 5 && view.every(Number.isFinite) && Math.abs(view[0]) <= 180 && Math.abs(view[1]) <= 90;
+const carte = Carte3D.create({ container: 'map', center: valid ? [view[0], view[1]] : here,
+  zoom: valid ? view[2] : undefined, pitch: valid ? view[3] : undefined, bearing: valid ? view[4] : undefined, meteo: true, mood: 'tableau', meteoTarget: $('panel'),
   onMood: label => { $('night').textContent = label; setTimeout(() => buildings.refresh(), 50); } });
 const map = carte.map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
@@ -62,6 +67,19 @@ document.querySelectorAll('[data-show]').forEach(box => {
     try { localStorage.setItem('carte3d-affichage', JSON.stringify(choices)); } catch (e) { /* stockage indisponible */ }
   };
 });
+
+$('share').onclick = async () => {
+  const c = map.getCenter().wrap();
+  const link = location.origin + location.pathname + '#vue=' +
+    [c.lng.toFixed(5), c.lat.toFixed(5), map.getZoom().toFixed(2), map.getPitch().toFixed(0), map.getBearing().toFixed(0)].join(',');
+  try {
+    if (navigator.share) await navigator.share({ title: 'Carte-3D', url: link });
+    else { await navigator.clipboard.writeText(link); say('Lien copié.'); }
+  } catch (err) {
+    // Partage annulé par la personne : rien à signaler
+    if (err.name !== 'AbortError') say('Copiez ce lien : ' + link);
+  }
+};
 
 $('places').onchange = e => {
   if (!e.target.value) return;
