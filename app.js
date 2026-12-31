@@ -7,7 +7,7 @@ const carte = Carte3D.create({ container: 'map', center: here, meteo: true, mood
   onMood: label => { $('night').textContent = label; setTimeout(() => buildings.refresh(), 50); } });
 const map = carte.map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
-const marker = new maplibregl.Marker({ color: '#ef4444' }).setLngLat(here).addTo(map);
+let marker = null;   // n'apparaît qu'après « Ma position »
 let destMarker;
 
 $('night').onclick = () => { $('night').textContent = carte.nextMood(); setTimeout(() => buildings.refresh(), 50); };
@@ -81,7 +81,8 @@ $('me').onclick = () => {
   say('Recherche de votre position…');
   navigator.geolocation.getCurrentPosition(p => {
     here = [p.coords.longitude, p.coords.latitude];
-    marker.setLngLat(here);
+    if (!marker) marker = new maplibregl.Marker({ color: '#ef4444' });
+    marker.setLngLat(here).addTo(map);
     map.flyTo({ center: here, zoom: 16.5, pitch: 62 });
     say('Position trouvée (précision : ' + Math.round(p.coords.accuracy) + ' m).');
   }, () => say('Position refusée ou introuvable. Vérifiez les autorisations du navigateur.'),
@@ -118,7 +119,7 @@ function clearRoute() {
   for (const id of ['route', 'route-glow']) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource('route')) map.removeSource('route');
 }
-$('clear').onclick = () => { clearRoute(); destMarker?.remove(); say('Trajet effacé.'); };
+$('clear').onclick = () => { clearRoute(); destMarker?.remove(); marker?.remove(); say('Trajet effacé.'); };
 
 async function go(dest, name) {
   $('results').replaceChildren();
