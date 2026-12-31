@@ -51,6 +51,7 @@ nasa.view('satellite');   // 'lumieres', ou '' ; après l’évènement 'load'
 nasa.setDay(7);           // image d’il y a 7 jours (1 à 30)
 nasa.events(true);        // incendies, tempêtes, volcans
 
+Carte3D.sol(carte.map);     // sol et arbres d’après ESA WorldCover
 Carte3D.lieux(carte.map);   // commerces et services à toucher
 const monuments = Carte3D.monuments(carte.map);
 carte.map.on('load', () => monuments.add({ name: 'Mon lieu', lng: 2.29, lat: 48.85, file: 'mon-modele.glb' }));
@@ -70,6 +71,7 @@ Gardez les attributions affichées sur la carte.
 |---|---|---|
 | OpenStreetMap, OpenFreeMap, OpenMapTiles | fond de carte | attribution |
 | Google Open Buildings et Microsoft, via VIDA | bâtiments manquants, hauteurs estimées | ODbL |
+| ESA WorldCover 2021 (tuiles Terrascope) | sol et zones boisées | CC BY 4.0 |
 | Terrain Tiles (Mapzen) | relief | [attributions](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
 | Open-Meteo | météo | CC BY 4.0, API gratuite non commerciale |
 | NASA GIBS et EONET | satellite, événements | crédit à la NASA |

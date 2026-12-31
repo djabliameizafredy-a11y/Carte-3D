@@ -358,6 +358,11 @@ window.Carte3D.vie = function (map, options = {}) {
               if (inside(ox, z, ring)) plant(ox, z);
             }
           }));
+          // Zones boisées vues par satellite (ESA WorldCover), même absentes d'OpenStreetMap
+          if (window.Carte3D.treeAt) for (let x = -420; x <= 420; x += 13) for (let z = -420; z <= 420; z += 13) {
+            const ox = x + hash(x, z) % 9 - 4, oz = z + hash(z, x) % 9 - 4;
+            if (window.Carte3D.treeAt(origin.lng + ox / kx, origin.lat - oz / 111320)) plant(ox, oz);
+          }
           small.forEach(path => { for (let d = 14; d < path.length; d += 33) { const p = at(path, d); plant(p.x + p.dz * 7, p.z - p.dx * 7); } });
         }
       }

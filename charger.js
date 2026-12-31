@@ -14,7 +14,7 @@
     });
     const list = [npm + 'maplibre-gl@5.6.0/dist/maplibre-gl.js', npm + 'three@0.128.0/build/three.min.js',
       npm + 'three@0.128.0/examples/js/loaders/GLTFLoader.js', npm + 'meshoptimizer@0.18.1/meshopt_decoder.js', npm + 'pmtiles@3.2.1/dist/pmtiles.js',
-      ...['carte3d.js', 'bruit.js', 'vie.js', 'nasa.js', 'monuments.js', 'batiments.js', 'lieux.js'].map(file => new URL(file, base).href)];
+      ...['carte3d.js', 'bruit.js', 'vie.js', 'nasa.js', 'monuments.js', 'batiments.js', 'lieux.js', 'sol.js'].map(file => new URL(file, base).href)];
     return list.reduce((done, src) => done.then(() => load(src)), Promise.resolve());
   };
 })();

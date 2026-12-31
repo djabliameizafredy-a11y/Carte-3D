@@ -9,13 +9,13 @@ const view = shared ? shared.split(',').map(Number) : [];
 const valid = view.length === 5 && view.every(Number.isFinite) && Math.abs(view[0]) <= 180 && Math.abs(view[1]) <= 90;
 const carte = Carte3D.create({ container: 'map', center: valid ? [view[0], view[1]] : here,
   zoom: valid ? view[2] : undefined, pitch: valid ? view[3] : undefined, bearing: valid ? view[4] : undefined, meteo: true, mood: 'tableau', meteoTarget: $('panel'),
-  onMood: label => { $('night').textContent = label; setTimeout(() => buildings.refresh(), 50); } });
+  onMood: label => { $('night').textContent = label; setTimeout(() => { buildings.refresh(); ground.refresh(); }, 50); } });
 const map = carte.map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
 let marker = null;   // n'apparaît qu'après « Ma position »
 let destMarker;
 
-$('night').onclick = () => { $('night').textContent = carte.nextMood(); setTimeout(() => buildings.refresh(), 50); };
+$('night').onclick = () => { $('night').textContent = carte.nextMood(); setTimeout(() => { buildings.refresh(); ground.refresh(); }, 50); };
 
 function menu(open) {
   $('panel').classList.toggle('open', open);
@@ -33,6 +33,8 @@ const nasa = Carte3D.nasa(map);
 Carte3D.monuments(map);
 const buildings = Carte3D.batiments(map);
 const places = Carte3D.lieux(map);
+const ground = Carte3D.sol(map);
+$('ground').onchange = e => { ground.set(e.target.checked); carte.setShow('arbres', document.querySelector('[data-show="arbres"]').checked); };
 $('pois').onchange = e => places.set(e.target.checked);
 $('footprints').onchange = e => buildings.set(e.target.checked);
 // Les données NASA se regardent de loin

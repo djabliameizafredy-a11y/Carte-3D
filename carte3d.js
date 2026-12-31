@@ -321,7 +321,7 @@ map.on('load', () => {
   let timer;
   const later = () => { clearTimeout(timer); timer = setTimeout(() => { plantTrees(); if (life) life.refresh(); }, 700); };
   map.on('moveend', later);
-  map.on('sourcedata', e => { if (e.sourceId === 'openmaptiles' || e.sourceId === 'relief') later(); });
+  map.on('sourcedata', e => { if (e.sourceId === 'openmaptiles' || e.sourceId === 'relief' || e.sourceId === 'worldcover') later(); });
   later();
 });
 
