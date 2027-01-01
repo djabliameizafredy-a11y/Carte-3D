@@ -239,7 +239,7 @@ function addWaves() {
   const i = layers.map(l => l['source-layer']).lastIndexOf('water');
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   map.addImage('vagues', waves(0));
-  map.addLayer({ id: 'vagues', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', filter: ['!=', ['get', 'brunnel'], 'tunnel'],
+  map.addLayer({ id: 'vagues', type: 'fill', minzoom: 9, source: 'openmaptiles', 'source-layer': 'water', filter: ['!=', ['get', 'brunnel'], 'tunnel'],
     paint: { 'fill-pattern': 'vagues' } }, (layers.slice(i + 1).find(l => l.type !== 'symbol' && l['source-layer'] !== 'water') || {}).id);
   let t = 0;
   if (!calm) { const waving = setInterval(() => { if (map.getZoom() >= 10 && !document.hidden && !show.leger) map.updateImage('vagues', waves(t += 0.5)); }, 200);
@@ -280,7 +280,7 @@ function addRelief() {
   const before = (layers.find(l => /^water/.test(l['source-layer'] || '')) || {}).id;
   Object.keys(TEXTURES).forEach(name => {
     map.addImage('sol-' + name, texture(name), { pixelRatio: 2 });
-    map.addLayer({ id: 'sol-' + name, type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover',
+    map.addLayer({ id: 'sol-' + name, type: 'fill', minzoom: 9, source: 'openmaptiles', 'source-layer': 'landcover',
       filter: ['==', ['get', 'class'], name], paint: { 'fill-pattern': 'sol-' + name, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.75, 16, 0.3] } }, before);
   });
   if (options.relief === false) return;
@@ -289,13 +289,13 @@ function addRelief() {
   map.addSource('relief', dem); map.addSource('ombres', { ...dem });
   const firstFill = (layers.find(l => l.type === 'fill') || {}).id;
   try {
-    map.addLayer({ id: 'altitude', type: 'color-relief', source: 'ombres', maxzoom: 14, paint: { 'color-relief-opacity': 0.55, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+    map.addLayer({ id: 'altitude', type: 'color-relief', source: 'ombres', minzoom: 7, maxzoom: 14, paint: { 'color-relief-opacity': 0.55, 'color-relief-color': ['interpolate', ['linear'], ['elevation'],
       0, '#8fae6a', 300, '#b4b377', 900, '#b5925f', 1800, '#8c7564', 3000, '#aaa6a4', 4200, '#ffffff'] } }, firstFill);
   } catch (e) { console.warn('Carte3D : teintes d’altitude indisponibles.'); }
-  map.addLayer({ id: 'ombrage', type: 'hillshade', source: 'ombres', paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 14, 0] } }, before);
+  map.addLayer({ id: 'ombrage', type: 'hillshade', source: 'ombres', minzoom: 7, paint: { 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 14, 0] } }, before);
   let raised = null;
   const level = () => {
-    const wanted = map.getZoom() < 13.5;
+    const z = map.getZoom(), wanted = z >= 8 && z < 13.5;
     if (wanted !== raised) { raised = wanted; map.setTerrain(wanted ? { source: 'relief', exaggeration: 1 } : null); }
   };
   map.on('zoomend', level);
