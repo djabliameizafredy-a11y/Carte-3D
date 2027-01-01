@@ -2,7 +2,7 @@
 
 Carte du monde en 3D, open source, à intégrer dans vos projets web.
 
-**[Voir la démo](https://carte-3d-y44i.vercel.app)** · [Exemple minimal](exemple.html)
+**[Page d’accueil](https://carte-3d-y44i.vercel.app)** · [Carte](https://carte-3d-y44i.vercel.app/carte.html) · [Exemple minimal](exemple.html)
 
 ![Monument de l’Indépendance de Lomé (rendu du modèle)](docs/monument-independance.png)
 

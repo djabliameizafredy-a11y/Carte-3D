@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carte du monde 3D</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+html,body,#map{margin:0;height:100%}
+body{font:14px system-ui,sans-serif;background:#0b1626}
+#panel{position:fixed;top:0;bottom:0;left:0;width:min(300px,84%);box-sizing:border-box;overflow-y:auto;background:#fff;padding:64px 14px 14px;z-index:2;box-shadow:4px 0 18px #0005;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
+#panel.open{transform:none;visibility:visible}
+#menu{position:fixed;top:10px;left:10px;z-index:3;width:44px;height:44px;margin:0;padding:0;font-size:24px;box-shadow:0 2px 8px #0004}
+#panel button:not(#results button){display:block;width:100%;text-align:left}
+input,button{font:inherit;padding:8px;border-radius:6px;border:1px solid #c5ced8}
+input{box-sizing:border-box;width:100%}
+button{cursor:pointer;background:#fff;margin:6px 4px 0 0}
+#results button{display:block;width:100%;text-align:left}
+#msg{margin-top:12px}
+#msg:empty{display:none}
+@media(prefers-reduced-motion:reduce){#panel{transition:none}}
+/* Menu sombre */
+#panel,#menu,.maplibregl-ctrl-group{background:#171a21;color:#e6eaf2}
+#panel input,#panel button,#panel select,#menu{background:#222732;color:#e6eaf2;border-color:#343b49}
+#panel a{color:#7ff0ff}
+#panel div{border-color:#343b49!important;background:transparent!important;color:#e6eaf2!important;box-shadow:none!important}
+.maplibregl-ctrl-group button span{filter:invert(1)}
+</style></head><body>
+<div id="map"></div>
+<button id="menu" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="panel">☰</button>
+<div id="panel">
+  <form id="search"><input id="q" placeholder="Ville, rue ou lieu dans le monde" autocomplete="off"></form>
+  <div id="results"></div>
+  <button id="me">Ma position</button><button id="world">Voir le globe</button><button id="night">Jour</button><button id="clear">Effacer le trajet</button><button id="share">Partager ce lieu</button>
+  <a href="exemples.html" style="display:block;margin-top:10px">Exemples pour développeurs</a>
+  <label for="places" style="display:block;margin-top:12px">Visiter le monde</label>
+  <select id="places" style="font:inherit;width:100%;padding:8px;margin-top:4px">
+    <option value="">Choisir un lieu</option><option value="2.5705,49.0040,15">Aéroport Paris-CDG</option><option value="2.3745,48.8435,16.5">Gare de Lyon, Paris</option>
+    <option value="139.7671,35.6812,16.5">Gare de Tokyo</option><option value="-73.9855,40.7580,16.8">Times Square, New York</option><option value="55.3650,25.2510,15">Aéroport de Dubaï</option>
+    <option value="-46.6340,-23.5505,16.5">São Paulo</option><option value="1.2123,6.1319,16.5">Lomé</option><option value="1.2255,6.1222,16">Plage de Lomé</option><option value="2.2945,48.8584,15.8">Tour Eiffel</option><option value="31.1322,29.9765,14.8">Pyramides de Gizeh</option><option value="1.21601,6.12985,17.8">Monument de l’Indépendance, Lomé</option><option value="12.3155,45.4380,15.5">Venise (eau)</option><option value="12.3155,45.4380,15.5">Venise (eau)</option><option value="6.8694,45.9237,12.5">Mont-Blanc, Chamonix</option>
+    <option value="138.7274,35.3606,12">Mont Fuji</option><option value="-112.1129,36.1069,13">Grand Canyon</option><option value="0.6333,6.9000,13">Kpalimé</option>
+  </select>
+  <label for="nasa" style="display:block;margin-top:12px">Vue NASA</label>
+  <select id="nasa" style="font:inherit;width:100%;padding:8px;margin-top:4px">
+    <option value="">Carte normale</option><option value="satellite">Satellite et nuages réels</option><option value="lumieres">Lumières de nuit</option>
+  </select>
+  <div id="daybox" hidden>
+    <label for="day" style="display:block;margin-top:10px">Jour de l’image : <span id="daytext">hier</span></label>
+    <input type="range" id="day" min="1" max="30" value="30" style="padding:0;margin-top:6px">
+  </div>
+  <label style="display:block;margin-top:10px"><input type="checkbox" id="events" style="width:auto"> Incendies, tempêtes, volcans</label>
+  <fieldset style="border:1px solid #343b49;border-radius:6px;margin-top:12px;padding:8px">
+    <legend>Afficher</legend>
+    <label style="display:block"><input type="checkbox" data-show="trafic" checked style="width:auto"> Véhicules, trains, avions</label>
+    <label style="display:block"><input type="checkbox" data-show="pietons" checked style="width:auto"> Passants</label>
+    <label style="display:block"><input type="checkbox" data-show="arbres" checked style="width:auto"> Arbres</label>
+    <label style="display:block"><input type="checkbox" data-show="ambiance" checked style="width:auto"> Fontaines et fumée</label>
+    <label style="display:block"><input type="checkbox" data-show="meteo" checked style="width:auto"> Météo</label>
+    <label style="display:block"><input type="checkbox" id="footprints" checked style="width:auto"> Bâtiments Google et Microsoft</label>
+    <label style="display:block"><input type="checkbox" id="pois" checked style="width:auto"> Lieux et commerces</label>
+    <label style="display:block"><input type="checkbox" id="ground" checked style="width:auto"> Sol vu par satellite</label>
+    <label style="display:block;margin-top:8px"><input type="checkbox" data-show="leger" style="width:auto"> Mode téléphone léger</label>
+  </fieldset>
+  <label for="preview" style="display:block;margin-top:12px">Météo affichée</label>
+  <select id="preview" style="font:inherit;width:100%;padding:8px;margin-top:4px">
+    <option value="">En direct</option><option value="nuages">Aperçu : nuages</option><option value="pluie">Aperçu : pluie</option><option value="neige">Aperçu : neige</option><option value="orage">Aperçu : orage</option>
+  </select>
+  <div id="msg">Cherchez une destination.</div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.18.1/meshopt_decoder.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pmtiles@3.2.1/dist/pmtiles.js"></script>
+<script src="carte3d.js"></script>
+<script src="bruit.js"></script>
+<script src="vie.js"></script>
+<script src="nasa.js"></script>
+<script src="monuments.js"></script>
+<script src="batiments.js"></script>
+<script src="lieux.js"></script>
+<script src="sol.js"></script>
+<script src="app.js"></script>
+</body></html>
