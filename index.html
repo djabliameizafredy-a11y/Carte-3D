@@ -4,58 +4,101 @@
 <title>Carte-3D : le monde en 3D, open source</title>
 <meta name="description" content="Une carte du monde en 3D, open source, à explorer et à intégrer dans vos projets web.">
 <script>if (location.hash.startsWith('#vue=')) location.replace('carte.html' + location.hash);</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Instrument+Serif&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--nuit:#101a2b;--encre:#f3efe6;--sable:#e0c492;--brique:#e9a178;--mer:#3fa7d6}
-*{box-sizing:border-box}
-body{margin:0;background:var(--nuit);color:var(--encre);font:17px/1.55 system-ui,sans-serif}
-main{max-width:1000px;margin:0 auto;padding:0 20px}
-h1{font:800 clamp(38px,9vw,74px)/1.02 Georgia,serif;margin:0 0 16px}
-h2{font:700 28px/1.2 Georgia,serif;margin:0 0 14px}
-section{padding:44px 0;border-top:1px solid #26344d}
-.hero{display:grid;gap:28px;padding:48px 0;border:0;align-items:center}
-@media(min-width:760px){.hero{grid-template-columns:1.1fr .9fr}.deux{grid-template-columns:1fr 1fr}}
-img{display:block;width:100%;border-radius:14px}
-.btn{display:inline-block;margin:6px 10px 0 0;padding:14px 22px;border-radius:10px;border:2px solid var(--sable);color:var(--encre);text-decoration:none;font-weight:700}
-.btn.plein{background:var(--sable);color:var(--nuit)}
-a{color:var(--mer)}
-a:focus-visible{outline:3px solid var(--brique);outline-offset:3px}
-.deux{display:grid;gap:22px}
-dt{font-weight:700;color:var(--brique)}
-dd{margin:0 0 14px}
-pre{background:#0a1120;padding:16px;border-radius:10px;overflow:auto;font-size:13px}
-footer{padding:28px 0;color:#9fadc4;font-size:14px;border-top:1px solid #26344d}
-</style></head><body><main>
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;background:#02030a;color:#fff;overflow-x:hidden}
+a{text-decoration:none;color:inherit}
+a:focus-visible,button:focus-visible{outline:3px solid #7ff0ff;outline-offset:3px}
+.btn{display:inline-block;background:#fff;color:#000;padding:14px 30px;border-radius:99px;font-weight:500;font-size:14px;box-shadow:0 0 20px #ffffff4d,0 0 40px #ffffff1a}
+.hero{position:relative;height:100vh;height:100svh;min-height:540px;overflow:hidden;background:radial-gradient(ellipse 85% 60% at 50% 118%,#1a56d6,#0b2a7a 40%,transparent 70%),#02030a}
+.fond{position:absolute;inset:0;pointer-events:none}
+#globe{position:absolute;inset:0}
+#globe .maplibregl-marker{display:none}
+.voile{position:absolute;inset:0;background:linear-gradient(#02030ae6,#02030a66 55%,#02030a33)}
+nav{position:absolute;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:20px 24px}
+.logo{font:600 27px 'Dancing Script',cursive;position:relative;z-index:70}
+.liens{display:none;gap:42px;font-size:14px;color:#fffc}
+.burger{position:relative;z-index:70;width:28px;height:22px;background:none;border:0;cursor:pointer}
+.burger span{position:absolute;left:0;width:28px;height:2px;background:#fff;transition:.4s}
+.burger span:nth-child(1){top:2px}.burger span:nth-child(2){top:10px}.burger span:nth-child(3){top:18px}
+.ouvert .burger span:nth-child(1){transform:translateY(8px) rotate(45deg)}
+.ouvert .burger span:nth-child(2){opacity:0}
+.ouvert .burger span:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+.menu{position:fixed;inset:0 0 0 auto;width:85%;max-width:340px;z-index:60;background:#070a14f2;backdrop-filter:blur(24px);padding:96px 32px 40px;display:flex;flex-direction:column;gap:6px;transform:translateX(100%);visibility:hidden;transition:.5s cubic-bezier(.22,1,.36,1)}
+.menu a{font-size:21px;padding:12px 0}
+.menu .btn{margin-top:auto;font-size:14px;text-align:center;padding:14px}
+.ouvert .menu{transform:none;visibility:visible}
+.centre{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 18px;margin-top:-60px;text-align:center}
+h1{font:400 44px/.95 'Instrument Serif',serif;max-width:12ch;text-shadow:0 0 40px #fff6,0 0 80px #fff3}
+.sous{margin-top:20px;color:#ffffffc7;font-size:15px;line-height:1.5;max-width:34em}
+.centre .btn{margin-top:28px}
+.credit{position:absolute;bottom:8px;right:10px;z-index:5;font-size:10px;color:#ffffffb3;text-align:right}
+.ciel{position:relative;min-height:100svh;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:110px 24px;background:linear-gradient(#010A17,#0A4267 30%,#20658E 60%,#6BADC4);text-align:center}
+.arc{position:absolute;left:50%;top:0;width:170vw;aspect-ratio:1;margin-left:-85vw;border-radius:50%;background:radial-gradient(closest-side,transparent 88%,#ff6f6f55 90%,#ffd16655 92.5%,#6fe3a555 95%,#5bb8ff55 97.5%,transparent);pointer-events:none;translate:0 var(--y,60px)}
+.nuage{position:absolute;width:520px;height:190px;filter:blur(18px);opacity:0;transition:1.6s;pointer-events:none;background:radial-gradient(closest-side,#fff,transparent) 10% 70%/45% 60% no-repeat,radial-gradient(closest-side,#fff,transparent) 50% 40%/55% 85% no-repeat,radial-gradient(closest-side,#fff,transparent) 90% 75%/45% 55% no-repeat}
+.g{left:-280px;bottom:8%;translate:-200px 0}.d{right:-330px;bottom:18%;translate:200px 0}
+.vu .nuage{opacity:.75;translate:0 0}
+blockquote,.points{position:relative;z-index:2;max-width:860px}
+blockquote{font:400 24px/1.45 'Instrument Serif',serif}
+.points{display:grid;gap:18px;font-size:14px;line-height:1.5;color:#ffffffe0}
+.points b{display:block;font:400 24px 'Instrument Serif',serif}
+footer{background:#02030a;color:#ffffff99;font-size:12px;line-height:1.6;padding:26px 24px;text-align:center}
+@media(min-width:768px){nav{padding:20px 48px}.liens{display:flex}.burger,.menu{display:none}h1{font-size:76px}blockquote{font-size:36px}.points{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1024px){h1{font-size:108px}}
+@media(prefers-reduced-motion:reduce){.nuage,.menu{transition:none}}
+</style></head><body>
 <section class="hero">
-  <div>
-    <h1>Le monde en 3D, dans votre navigateur.</h1>
-    <p>Carte-3D est une carte open source, née à Lomé. Explorez-la, puis ajoutez-la à vos propres projets web.</p>
-    <a class="btn plein" href="carte.html">Ouvrir la carte</a>
-    <a class="btn" href="exemples.html">Voir les exemples</a>
+  <div class="fond" aria-hidden="true"><div id="globe"></div></div>
+  <div class="voile"></div>
+  <nav>
+    <a class="logo" href="./">Carte-3D</a>
+    <div class="liens"><a href="carte.html">La carte</a><a href="exemples.html">Exemples</a><a href="#projet">Le projet</a><a href="https://github.com/djabliameizafredy-a11y/Carte-3D">GitHub</a></div>
+    <button class="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+  </nav>
+  <div class="menu">
+    <a href="carte.html">La carte</a><a href="exemples.html">Exemples</a><a href="#projet">Le projet</a><a href="https://github.com/djabliameizafredy-a11y/Carte-3D">GitHub</a>
+    <a class="btn" href="carte.html">Ouvrir la carte</a>
   </div>
-  <img src="docs/monument.jpg" alt="Le Monument de l’Indépendance de Lomé en 3D sur la carte, avec ses fontaines">
-</section>
-<section>
-  <h2>Ce qu’elle montre</h2>
-  <dl class="deux">
-    <div><dt>Des villes en volume</dt><dd>Bâtiments, routes, relief, eau et végétation, à partir de données ouvertes.</dd>
-    <dt>Une ville animée</dt><dd>Véhicules, piétons, trains et avions. Ce trafic est simulé.</dd></div>
-    <div><dt>La planète en direct ou presque</dt><dd>Météo, images satellite récentes et événements naturels de la NASA.</dd>
-    <dt>Des lieux</dt><dd>Commerces, services et monuments à toucher.</dd></div>
-  </dl>
-</section>
-<section class="deux">
-  <div>
-    <h2>Pour les développeurs</h2>
-    <p>Un script, quelques lignes, et la carte est dans votre page. Un composant React est aussi fourni.</p>
-    <pre>&lt;div id="map" style="height:500px"&gt;&lt;/div&gt;
-&lt;script src="https://cdn.jsdelivr.net/gh/djabliameizafredy-a11y/Carte-3D@main/charger.js"&gt;&lt;/script&gt;
-&lt;script&gt;
-  Carte3DCharger().then(() =&gt;
-    Carte3D.create({ container: 'map' }));
-&lt;/script&gt;</pre>
-    <a href="https://github.com/djabliameizafredy-a11y/Carte-3D">Code et documentation sur GitHub</a>
+  <div class="centre">
+    <h1>Le monde, en relief.</h1>
+    <p class="sous">Une carte 3D open source, née à Lomé. Explorez la planète, puis ajoutez-la à votre propre projet.</p>
+    <a class="btn" href="carte.html">Ouvrir la carte</a>
   </div>
-  <img src="docs/groupes.jpg" alt="Des points regroupés avec leur nombre sur la carte de Lomé" loading="lazy">
+  <p class="credit">© OpenStreetMap · OpenFreeMap · Terrain Tiles</p>
 </section>
-<footer>Code sous licence MIT. Les données gardent leurs licences : OpenStreetMap, OpenFreeMap, Google Open Buildings, Microsoft, ESA WorldCover, Terrain Tiles, NASA, Open-Meteo. La météo gratuite est réservée à un usage non commercial.</footer>
-</main></body></html>
+<section class="ciel" id="projet">
+  <div class="arc"></div><div class="nuage g"></div><div class="nuage d"></div>
+  <blockquote>Une carte que chacun peut regarder, reprendre et améliorer. Des données ouvertes, du code libre, et un monde qui prend vie dans un navigateur.</blockquote>
+  <div class="points">
+    <p><b>En volume</b>Bâtiments, routes, relief, végétation et monuments.</p>
+    <p><b>En mouvement</b>Météo, données NASA, et un trafic simulé.</p>
+    <p><b>Chez vous</b>Un script ou un composant React pour l’intégrer.</p>
+  </div>
+  <a class="btn" href="exemples.html" style="position:relative;z-index:2">Voir les exemples</a>
+</section>
+<footer>Code sous licence MIT. Les données gardent leurs licences : OpenStreetMap, OpenFreeMap, Google Open Buildings, Microsoft, ESA WorldCover, Terrain Tiles, NASA, Open-Meteo (gratuite pour un usage non commercial).</footer>
+<script src="charger.js"></script>
+<script>
+const burger = document.querySelector('.burger');
+const menu = open => { document.body.classList.toggle('ouvert', open); burger.setAttribute('aria-expanded', open); };
+burger.onclick = () => menu(!document.body.classList.contains('ouvert'));
+document.querySelectorAll('.menu a').forEach(a => a.onclick = () => menu(false));
+
+const sky = document.querySelector('.ciel'), arc = document.querySelector('.arc');
+new IntersectionObserver(([e]) => sky.classList.toggle('vu', e.isIntersecting), { threshold: 0.25 }).observe(sky);
+addEventListener('scroll', () => arc.style.setProperty('--y', sky.getBoundingClientRect().top * 0.25 - 40 + 'px'), { passive: true });
+
+// La vraie carte en fond : la caméra tourne lentement autour du Monument de l'Indépendance
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+Carte3DCharger().then(() => {
+  const carte = Carte3D.create({ container: 'globe', center: [1.21601, 6.1300], zoom: 16.6, pitch: 66, bearing: -30, mood: 'coucher', show: { leger: true } });
+  const map = carte.map;
+  Carte3D.monuments(map);
+  const turn = () => map.easeTo({ bearing: map.getBearing() + 120, duration: 60000, easing: t => t });
+  map.once('load', () => { if (!calm) { turn(); map.on('moveend', turn); } });
+}).catch(() => { /* le dégradé du fond reste affiché */ });
+</script>
+</body></html>
