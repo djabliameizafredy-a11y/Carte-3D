@@ -36,6 +36,18 @@ Copiez `react/Carte3D.jsx` dans votre projet :
 <Carte3D center={[2.2945, 48.8584]} mood="jour" style={{ height: 500 }} />
 ```
 
+## Éléments à ajouter ([exemples en direct](https://carte-3d-y44i.vercel.app/exemples.html))
+
+```js
+const elements = Carte3D.elements(carte);
+const pin = elements.marker({ lng: 1.216, lat: 6.13, label: 'Ici', popup: 'Détails' });
+elements.line([[1.216, 6.13], [1.225, 6.122]]);
+elements.arc([1.22, 6.13], [2.35, 48.85]);
+elements.clusters([{ lng: 1.2, lat: 6.1, name: 'A' }, { lng: 1.21, lat: 6.11, name: 'B' }]);
+elements.autoTheme();     // suit le thème clair ou sombre de l’appareil
+pin.remove(); elements.clear();
+```
+
 ## Options de `Carte3D.create`
 
 | Option | Défaut | Rôle |
