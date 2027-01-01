@@ -35,10 +35,13 @@ h1{font:400 44px/.95 'Instrument Serif',serif;max-width:12ch;text-shadow:0 0 40p
 .centre .btn{margin-top:28px}
 .credit{position:absolute;bottom:8px;right:10px;z-index:5;font-size:10px;color:#ffffffb3;text-align:right}
 .ciel{position:relative;min-height:100svh;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:110px 24px;background:linear-gradient(#010A17,#0A4267 30%,#20658E 60%,#6BADC4);text-align:center}
-.arc{position:absolute;left:50%;top:0;width:170vw;aspect-ratio:1;margin-left:-85vw;border-radius:50%;background:radial-gradient(closest-side,transparent 88%,#ff6f6f55 90%,#ffd16655 92.5%,#6fe3a555 95%,#5bb8ff55 97.5%,transparent);pointer-events:none;translate:0 var(--y,60px)}
-.nuage{position:absolute;width:520px;height:190px;filter:blur(18px);opacity:0;transition:1.6s;pointer-events:none;background:radial-gradient(closest-side,#fff,transparent) 10% 70%/45% 60% no-repeat,radial-gradient(closest-side,#fff,transparent) 50% 40%/55% 85% no-repeat,radial-gradient(closest-side,#fff,transparent) 90% 75%/45% 55% no-repeat}
-.g{left:-280px;bottom:8%;translate:-200px 0}.d{right:-330px;bottom:18%;translate:200px 0}
-.vu .nuage{opacity:.75;translate:0 0}
+.rainbow{position:absolute;left:0;right:0;top:0;z-index:30;width:100%;will-change:transform;pointer-events:none}
+.cloud{position:absolute;z-index:1;width:500px;opacity:0;will-change:transform,opacity;pointer-events:none}
+.cloud img{width:100%;display:block}
+.cloud.l{left:0;bottom:10%;margin-left:-250px}
+.cloud.r{right:0;bottom:15%;margin-right:-375px}
+.cloud.r img{transform:scaleX(-1)}
+@media(min-width:768px){.cloud{width:650px}}
 blockquote,.points{position:relative;z-index:2;max-width:860px}
 blockquote{font:400 24px/1.45 'Instrument Serif',serif}
 .points{display:grid;gap:18px;font-size:14px;line-height:1.5;color:#ffffffe0}
@@ -46,7 +49,7 @@ blockquote{font:400 24px/1.45 'Instrument Serif',serif}
 footer{background:#02030a;color:#ffffff99;font-size:12px;line-height:1.6;padding:26px 24px;text-align:center}
 @media(min-width:768px){nav{padding:20px 48px}.liens{display:flex}.burger,.menu{display:none}h1{font-size:76px}blockquote{font-size:36px}.points{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:1024px){h1{font-size:108px}}
-@media(prefers-reduced-motion:reduce){.nuage,.menu{transition:none}}
+@media(prefers-reduced-motion:reduce){.menu{transition:none}}
 </style></head><body>
 <section class="hero">
   <video class="fond" autoplay muted loop playsinline aria-hidden="true" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260613_180732_a54afbf6-b30d-470e-861f-669871f09f67.mp4"></video>
@@ -67,7 +70,9 @@ footer{background:#02030a;color:#ffffff99;font-size:12px;line-height:1.6;padding
   </div>
 </section>
 <section class="ciel" id="projet">
-  <div class="arc"></div><div class="nuage g"></div><div class="nuage d"></div>
+  <img class="rainbow" alt="" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/caa0e5b2-1173-44f0-bee6-0dff974a7166.png">
+  <div class="cloud l"><img alt="" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/fcbe7f25-3d52-45f6-8066-d74e7aa36cee.png"></div>
+  <div class="cloud r"><img alt="" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/fcbe7f25-3d52-45f6-8066-d74e7aa36cee.png"></div>
   <blockquote>Une carte que chacun peut regarder, reprendre et améliorer. Des données ouvertes, du code libre, et un monde qui prend vie dans un navigateur.</blockquote>
   <div class="points">
     <p><b>En volume</b>Bâtiments, routes, relief, végétation et monuments.</p>
@@ -83,9 +88,24 @@ const menu = open => { document.body.classList.toggle('ouvert', open); burger.se
 burger.onclick = () => menu(!document.body.classList.contains('ouvert'));
 document.querySelectorAll('.menu a').forEach(a => a.onclick = () => menu(false));
 
-const sky = document.querySelector('.ciel'), arc = document.querySelector('.arc');
-new IntersectionObserver(([e]) => sky.classList.toggle('vu', e.isIntersecting), { threshold: 0.25 }).observe(sky);
-addEventListener('scroll', () => arc.style.setProperty('--y', sky.getBoundingClientRect().top * 0.25 - 40 + 'px'), { passive: true });
+// Animation d'origine : l'arc-en-ciel monte et les nuages entrent pendant le défilement
+const sky = document.querySelector('.ciel'), rainbow = sky.querySelector('.rainbow'), left = sky.querySelector('.cloud.l'), right = sky.querySelector('.cloud.r');
+const cur = { rb: 120, lx: -200, rx: 200, cy: 0, lo: 0 }, lerp = (a, t, f) => a + (t - a) * f;
+function tick() {
+  const r = sky.getBoundingClientRect(), h = innerHeight;
+  const p = Math.min(1, Math.max(0, (h - r.top) / (h + r.height))), inView = p > 0.12 && p < 0.92;
+  cur.rb = lerp(cur.rb, 120 - 280 * p, 0.06);
+  cur.lx = lerp(cur.lx, inView ? 0 : -200, 0.04);
+  cur.rx = lerp(cur.rx, inView ? 0 : 200, 0.04);
+  cur.cy = lerp(cur.cy, p * -50, 0.04);
+  cur.lo = lerp(cur.lo, inView ? 1 : 0, 0.04);
+  rainbow.style.transform = 'translate3d(0,' + cur.rb + 'px,0)';
+  left.style.transform = 'translate3d(' + cur.lx + 'px,' + cur.cy + 'px,0)';
+  right.style.transform = 'translate3d(' + cur.rx + 'px,' + cur.cy + 'px,0)';
+  left.style.opacity = right.style.opacity = cur.lo;
+  requestAnimationFrame(tick);
+}
+tick();
 
 // Animations réduites : la vidéo reste sur sa première image
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
