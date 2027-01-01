@@ -14,10 +14,8 @@ a{text-decoration:none;color:inherit}
 a:focus-visible,button:focus-visible{outline:3px solid #7ff0ff;outline-offset:3px}
 .btn{display:inline-block;background:#fff;color:#000;padding:14px 30px;border-radius:99px;font-weight:500;font-size:14px;box-shadow:0 0 20px #ffffff4d,0 0 40px #ffffff1a}
 .hero{position:relative;height:100vh;height:100svh;min-height:540px;overflow:hidden;background:radial-gradient(ellipse 85% 60% at 50% 118%,#1a56d6,#0b2a7a 40%,transparent 70%),#02030a}
-.fond{position:absolute;inset:0;pointer-events:none}
-#globe{position:absolute;inset:0}
-#globe .maplibregl-marker{display:none}
-.voile{position:absolute;inset:0;background:linear-gradient(#02030ae6,#02030a66 55%,#02030a33)}
+.fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.voile{position:absolute;inset:0;background:#0003}
 nav{position:absolute;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:20px 24px}
 .logo{font:600 27px 'Dancing Script',cursive;position:relative;z-index:70}
 .liens{display:none;gap:42px;font-size:14px;color:#fffc}
@@ -51,7 +49,7 @@ footer{background:#02030a;color:#ffffff99;font-size:12px;line-height:1.6;padding
 @media(prefers-reduced-motion:reduce){.nuage,.menu{transition:none}}
 </style></head><body>
 <section class="hero">
-  <div class="fond" aria-hidden="true"><div id="globe"></div></div>
+  <video class="fond" autoplay muted loop playsinline aria-hidden="true" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260613_180732_a54afbf6-b30d-470e-861f-669871f09f67.mp4"></video>
   <div class="voile"></div>
   <nav>
     <a class="logo" href="./">Carte-3D</a>
@@ -67,7 +65,6 @@ footer{background:#02030a;color:#ffffff99;font-size:12px;line-height:1.6;padding
     <p class="sous">Une carte 3D open source, née à Lomé. Explorez la planète, puis ajoutez-la à votre propre projet.</p>
     <a class="btn" href="carte.html">Ouvrir la carte</a>
   </div>
-  <p class="credit">© OpenStreetMap · OpenFreeMap · Terrain Tiles</p>
 </section>
 <section class="ciel" id="projet">
   <div class="arc"></div><div class="nuage g"></div><div class="nuage d"></div>
@@ -80,7 +77,6 @@ footer{background:#02030a;color:#ffffff99;font-size:12px;line-height:1.6;padding
   <a class="btn" href="exemples.html" style="position:relative;z-index:2">Voir les exemples</a>
 </section>
 <footer>Code sous licence MIT. Les données gardent leurs licences : OpenStreetMap, OpenFreeMap, Google Open Buildings, Microsoft, ESA WorldCover, Terrain Tiles, NASA, Open-Meteo (gratuite pour un usage non commercial).</footer>
-<script src="charger.js"></script>
 <script>
 const burger = document.querySelector('.burger');
 const menu = open => { document.body.classList.toggle('ouvert', open); burger.setAttribute('aria-expanded', open); };
@@ -91,14 +87,10 @@ const sky = document.querySelector('.ciel'), arc = document.querySelector('.arc'
 new IntersectionObserver(([e]) => sky.classList.toggle('vu', e.isIntersecting), { threshold: 0.25 }).observe(sky);
 addEventListener('scroll', () => arc.style.setProperty('--y', sky.getBoundingClientRect().top * 0.25 - 40 + 'px'), { passive: true });
 
-// La vraie carte en fond : la caméra tourne lentement autour du Monument de l'Indépendance
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-Carte3DCharger().then(() => {
-  const carte = Carte3D.create({ container: 'globe', center: [1.21601, 6.1300], zoom: 16.6, pitch: 66, bearing: -30, mood: 'coucher', show: { leger: true } });
-  const map = carte.map;
-  Carte3D.monuments(map);
-  const turn = () => map.easeTo({ bearing: map.getBearing() + 120, duration: 60000, easing: t => t });
-  map.once('load', () => { if (!calm) { turn(); map.on('moveend', turn); } });
-}).catch(() => { /* le dégradé du fond reste affiché */ });
+// Animations réduites : la vidéo reste sur sa première image
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const video = document.querySelector('video');
+  video.autoplay = false; video.pause();
+}
 </script>
 </body></html>
