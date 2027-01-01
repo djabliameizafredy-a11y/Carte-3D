@@ -12,6 +12,9 @@ const carte = Carte3D.create({ container: 'map', center: valid ? [view[0], view[
   onMood: label => { $('night').textContent = label; setTimeout(() => { buildings.refresh(); ground.refresh(); }, 50); } });
 const map = carte.map;
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
+map.addControl(new maplibregl.FullscreenControl());
+map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }));
+map.addControl(new maplibregl.ScaleControl(), 'bottom-right');
 let marker = null;   // n'apparaît qu'après « Ma position »
 let destMarker;
 
@@ -138,10 +141,20 @@ $('search').onsubmit = async e => {
 
 function clearRoute() {
   request++;
-  for (const id of ['route', 'route-glow']) if (map.getLayer(id)) map.removeLayer(id);
+  for (const id of ['route', 'route-glow', 'route-alt']) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource('route')) map.removeSource('route');
 }
 $('clear').onclick = () => { clearRoute(); destMarker?.remove(); marker?.remove(); say('Trajet effacé.'); };
+
+let routes = [], chosen = 0, routeName = '';
+const routeData = () => ({ type: 'FeatureCollection', features: routes.map((r, i) => ({ type: 'Feature', properties: { chosen: i === chosen, index: i }, geometry: r.geometry })) });
+const describe = () => `${routeName} : ${(routes[chosen].distance / 1000).toFixed(1)} km, environ ${Math.round(routes[chosen].duration / 60)} min en voiture.` +
+  (routes.length > 1 ? ' Touchez un trajet gris pour le choisir.' : '');
+map.on('click', 'route-alt', e => {
+  chosen = e.features[0].properties.index;
+  map.getSource('route').setData(routeData());
+  say(describe());
+});
 
 async function go(dest, name) {
   $('results').replaceChildren();
@@ -151,20 +164,20 @@ async function go(dest, name) {
   destMarker = new maplibregl.Marker({ color: '#2563eb' }).setLngLat(dest).addTo(map);
   say('Calcul de l’itinéraire…');
   try {
-    const data = await getJSON(`https://router.project-osrm.org/route/v1/driving/${here};${dest}?overview=full&geometries=geojson`);
+    const data = await getJSON(`https://router.project-osrm.org/route/v1/driving/${here};${dest}?overview=full&geometries=geojson&alternatives=true`);
     if (mine !== request) return;
-    const route = data.routes[0];
-    map.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: route.geometry } });
-    map.addLayer({ id: 'route-glow', type: 'line', source: 'route',
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#22d3ee', 'line-width': 16, 'line-blur': 10, 'line-opacity': 0.6 } });
-    map.addLayer({ id: 'route', type: 'line', source: 'route',
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#7ff0ff', 'line-width': 4 } });
+    routes = data.routes; chosen = 0; routeName = name;
+    const route = routes[0];
+    map.addSource('route', { type: 'geojson', data: routeData() });
+    const line = (id, selected, paint) => map.addLayer({ id, type: 'line', source: 'route', filter: ['==', ['get', 'chosen'], selected],
+      layout: { 'line-cap': 'round', 'line-join': 'round' }, paint });
+    line('route-alt', false, { 'line-color': '#8b95a7', 'line-width': 7, 'line-opacity': 0.75 });
+    line('route-glow', true, { 'line-color': '#22d3ee', 'line-width': 16, 'line-blur': 10, 'line-opacity': 0.6 });
+    line('route', true, { 'line-color': '#7ff0ff', 'line-width': 4 });
     const bounds = new maplibregl.LngLatBounds();
     route.geometry.coordinates.forEach(c => bounds.extend(c));
     map.fitBounds(bounds, { padding: 80, pitch: 30 });
-    say(`${name} : ${(route.distance / 1000).toFixed(1)} km, environ ${Math.round(route.duration / 60)} min en voiture.`);
+    say(describe());
   } catch (err) {
     if (mine !== request) return;
     map.flyTo({ center: dest, zoom: 16, pitch: 62 });

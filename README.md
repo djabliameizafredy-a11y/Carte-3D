@@ -28,6 +28,14 @@ Carte du monde en 3D, open source, à intégrer dans vos projets web.
 
 Le CDN peut garder une ancienne version quelque temps. En production, remplacez `@main` par un numéro de commit.
 
+## React
+
+Copiez `react/Carte3D.jsx` dans votre projet :
+
+```jsx
+<Carte3D center={[2.2945, 48.8584]} mood="jour" style={{ height: 500 }} />
+```
+
 ## Options de `Carte3D.create`
 
 | Option | Défaut | Rôle |

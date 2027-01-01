@@ -242,7 +242,9 @@ function addWaves() {
   map.addLayer({ id: 'vagues', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', filter: ['!=', ['get', 'brunnel'], 'tunnel'],
     paint: { 'fill-pattern': 'vagues' } }, (layers.slice(i + 1).find(l => l.type !== 'symbol' && l['source-layer'] !== 'water') || {}).id);
   let t = 0;
-  if (!calm) setInterval(() => { if (map.getZoom() >= 10 && !document.hidden && !show.leger) map.updateImage('vagues', waves(t += 0.5)); }, 200);
+  if (!calm) { const waving = setInterval(() => { if (map.getZoom() >= 10 && !document.hidden && !show.leger) map.updateImage('vagues', waves(t += 0.5)); }, 200);
+  map.on('remove', () => clearInterval(waving));
+  }
 }
 // Routes à l'échelle (mètres) : trottoirs, bordures, chaussée et marquages
 const ROAD_WIDTHS = ['match', ['get', 'class'], 'motorway', 14, 'trunk', 11, 'primary', 9.5, 'secondary', 8.5, 'tertiary', 7, 'minor', 5, 'service', 3, 5];
@@ -457,7 +459,8 @@ window.Carte3D.meteo = function (map, onDayChange, target) {
     }
   }
   map.on('moveend', update);
-  setInterval(update, 600000);
+  const refreshing = setInterval(update, 600000);
+  map.on('remove', () => clearInterval(refreshing));
   update();
   const SAMPLES = { nuages: 3, pluie: 63, neige: 73, orage: 95 };
   return { enable(on) {
